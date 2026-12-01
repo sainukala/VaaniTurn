@@ -156,7 +156,7 @@ Numbers are spoken the ways Indian callers say them: Hindi digit words, English 
 | Divya, Hindi digits | 17 / 28 | 11 / 12 | 0 / 2 | 1 / 28 | 6 / 12 |
 | **Divya, English digits** | **21 / 28** | **11 / 12** | 0 / 2 | 12 / 28 | 5 / 12 |
 
-Some misses are Whisper's, not the voice's (it writes "four eight two" as "4A2"); Divya also occasionally drops a digit or mispronounces a name (*Rekha* as *Reekha*). Next step: verify every rendered line this way before a benchmark uses it and re-render the ones that fail, so the caller's own voice can never be the reason an agent fails.
+Some misses are Whisper's, not the voice's (it writes "four eight two" as "4A2"); Divya also occasionally drops a digit or mispronounces a name (*Rekha* as *Reekha*). **Verified takes.** `python -m vaaniturn.caller.verify voices/divya_manifest.json --engine parler --seeds 3` checks every entity line this way and re-renders a different take of any line Whisper can't recover (up to 4 tries); benchmark runs use only the takes that passed (`VerifiedTTS`). For Divya over 3 seeds: 54 of 64 entity lines pass on the first take, 57 of 64 after retries. The 7 that never pass (the name *Rekha* heard as *Rikha*, one dropped "double nine" phone number, one English amount, one pincode) are listed in the manifest, and the scorer will leave them out of entity accuracy instead of blaming the agent.
 
 A caller that a good listener can't understand would make the benchmark blame the agent, so published runs will only use a voice that passes this check, and the scorer will report entities the caller voice itself garbled separately.
 

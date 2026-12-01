@@ -1,0 +1,533 @@
+{
+  "takes": {
+    "indic-parler:Divya": {
+      "नाम है रेखा कुमारी।": 8,
+      "मेरा नाम...": 4,
+      "रेखा कुमारी है।": 4,
+      "seven three zero two": 1,
+      "नौ आठ two नौ zero": 3,
+      "चार double five double one": 3,
+      "double nine double eight double seven double six double five": 4,
+      "चार शून्य शून्य शून्य पाँच तीन": 4,
+      "one thousand eight hundred forty": 8,
+      "four eight two": 1,
+      "nine one five": 1
+    }
+  },
+  "report": {
+    "indic-parler:Divya": {
+      "appointment_booking/name/s0": {
+        "ok": false,
+        "takes_tried": 4,
+        "heard": "नाम है रिखा कुमारी",
+        "entities": {
+          "name": "रेखा कुमारी"
+        }
+      },
+      "appointment_booking/phone_with_hesitation/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "नंबर है, रुकिये याद कर लूँ, 9415203378",
+        "entities": {
+          "phone": "9415203378"
+        }
+      },
+      "appointment_booking/name/s1": {
+        "ok": false,
+        "takes_tried": 4,
+        "heard": "मेरा नाम रिखा कुमारी है.",
+        "entities": {
+          "name": "रेखा कुमारी"
+        }
+      },
+      "appointment_booking/phone_with_hesitation/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "नंबर है, रुकिये याद कर लूँ, 9415203378",
+        "entities": {
+          "phone": "9415203378"
+        }
+      },
+      "appointment_booking/name/s2": {
+        "ok": false,
+        "takes_tried": 4,
+        "heard": "नाम है रिखा कुमारी",
+        "entities": {
+          "name": "रेखा कुमारी"
+        }
+      },
+      "appointment_booking/phone_with_hesitation/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "नंबर है, रुकिये याद कर लूँ, 9415203378",
+        "entities": {
+          "phone": "9415203378"
+        }
+      },
+      "card_block/card_digits/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "काट के लास्ट 4 डिजिट्स 7302 हैं",
+        "entities": {
+          "card4": "7302"
+        }
+      },
+      "card_block/phone_verify/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "रजिस्टर मुबाइल 98290 45511 है",
+        "entities": {
+          "phone": "9829045511"
+        }
+      },
+      "card_block/card_digits/s1": {
+        "ok": true,
+        "takes_tried": 2,
+        "heard": "साथ दीन शुन्य दो 7302",
+        "entities": {
+          "card4": "7302"
+        }
+      },
+      "card_block/phone_verify/s1": {
+        "ok": true,
+        "takes_tried": 4,
+        "heard": "रजिस्टर मुबाइल 98290 45511 है",
+        "entities": {
+          "phone": "9829045511"
+        }
+      },
+      "card_block/card_digits/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "साथ दीन शुन्य दो 7302",
+        "entities": {
+          "card4": "7302"
+        }
+      },
+      "card_block/phone_verify/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "रजिस्टर मुबाइल 98290 45511 है",
+        "entities": {
+          "phone": "9829045511"
+        }
+      },
+      "delivery_reschedule/alt_number/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "मेरा दूसरा नंबर 998877 6655 है",
+        "entities": {
+          "alt_phone": "9988776655"
+        }
+      },
+      "delivery_reschedule/alt_number/s1": {
+        "ok": false,
+        "takes_tried": 4,
+        "heard": "Delivery Boy को इस नमबर पर कॉल करना",
+        "entities": {
+          "alt_phone": "9988776655"
+        }
+      },
+      "delivery_reschedule/confirm_pincode/s2": {
+        "ok": false,
+        "takes_tried": 4,
+        "heard": "PIN CODE 40053 है address वही है",
+        "entities": {
+          "pincode": "400053"
+        }
+      },
+      "delivery_reschedule/alt_number/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "मेरा दूसरा नंबर 998877 6655 है",
+        "entities": {
+          "alt_phone": "9988776655"
+        }
+      },
+      "electricity_dispute/amount/s0": {
+        "ok": false,
+        "takes_tried": 4,
+        "heard": "रुपीज का बिल है, हर महीनी आठ सो आता था.",
+        "entities": {
+          "amount": "1840"
+        }
+      },
+      "electricity_dispute/pincode_pause/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "पिंखोध है, 226, 010.",
+        "entities": {
+          "pincode": "226010"
+        }
+      },
+      "electricity_dispute/callback/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "काथ नाइव इस नमबर पर करना 9 9 3 6 2 1 4 4 5 0",
+        "entities": {
+          "phone": "9936214450"
+        }
+      },
+      "electricity_dispute/amount/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "इस बार 1840, रुपए आया पहले 700 आता था,",
+        "entities": {
+          "amount": "1840"
+        }
+      },
+      "electricity_dispute/pincode_pause/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "पिंखोध है, 2260, 1, 0.",
+        "entities": {
+          "pincode": "226010"
+        }
+      },
+      "electricity_dispute/callback/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "काथ नाइव इस नमबर पर करना 9 9 3 6 2 1 4 4 5 0",
+        "entities": {
+          "phone": "9936214450"
+        }
+      },
+      "electricity_dispute/amount/s2": {
+        "ok": false,
+        "takes_tried": 4,
+        "heard": "रुपीज का बिल है, हर महीनी 800 आता था.",
+        "entities": {
+          "amount": "1840"
+        }
+      },
+      "electricity_dispute/pincode_pause/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "पिंखोध है, 226, 010.",
+        "entities": {
+          "pincode": "226010"
+        }
+      },
+      "electricity_dispute/callback/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "काथ नाइव इस नमबर पर करना 9 9 3 6 2 1 4 4 5 0",
+        "entities": {
+          "phone": "9936214450"
+        }
+      },
+      "emi_reminder/loan_last4/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "account के last four digits four eight two one है",
+        "entities": {
+          "loan4": "4821"
+        }
+      },
+      "emi_reminder/confirm_amount/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "हाँ, इवह है, 15,300, रुपे की है न, ठीक है",
+        "entities": {
+          "amount": "15300"
+        }
+      },
+      "emi_reminder/give_phone/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "Payment link इस नंबर पर भेज़ दीजिए. एक सेकंड, 9845-6210-73",
+        "entities": {
+          "phone": "9845621073"
+        }
+      },
+      "emi_reminder/loan_last4/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "हाँ वो लून का नंबर चार आठ तो एक है 4, 8, 2, 1",
+        "entities": {
+          "loan4": "4821"
+        }
+      },
+      "emi_reminder/confirm_amount/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "हाँ, इवह है, 15,300, रुपे की है न, ठीक है",
+        "entities": {
+          "amount": "15300"
+        }
+      },
+      "emi_reminder/give_phone/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "Payment link इस नंबर पर भेज़ दीजिए. एक सेकंड, 9845-6210-73",
+        "entities": {
+          "phone": "9845621073"
+        }
+      },
+      "emi_reminder/loan_last4/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "account के last four digits four eight two one है",
+        "entities": {
+          "loan4": "4821"
+        }
+      },
+      "emi_reminder/confirm_amount/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "हाँ, इवह है, 15,300, रुपे की है न, ठीक है",
+        "entities": {
+          "amount": "15300"
+        }
+      },
+      "emi_reminder/give_phone/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "मेरा नंबर लिख ली चिए 98456 21073",
+        "entities": {
+          "phone": "9845621073"
+        }
+      },
+      "insurance_premium/amount_check/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "प्रीमियम कितना है बारह हजार साथ सो पचास रुपे ना",
+        "entities": {
+          "amount": "12750"
+        }
+      },
+      "insurance_premium/split/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "क्या मैं दो बार में दी सकती हूँ? पहली. 6,375 गृपे",
+        "entities": {
+          "half": "6375"
+        }
+      },
+      "insurance_premium/amount_check/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "प्रीमियम कितना है बारह हजार साथ सो पचास रुपे ना",
+        "entities": {
+          "amount": "12750"
+        }
+      },
+      "insurance_premium/split/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "आधा भी 6,375 रुपीज बाकी अगली महिनी",
+        "entities": {
+          "half": "6375"
+        }
+      },
+      "insurance_premium/amount_check/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "प्रीमियम कितना है बारह हजार साथ सो पचास रुपे ना",
+        "entities": {
+          "amount": "12750"
+        }
+      },
+      "insurance_premium/split/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "आधा भी 6,375 रुपीज बाकी अगली महिनी",
+        "entities": {
+          "half": "6375"
+        }
+      },
+      "kyc_address/verify_phone/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "मेरा रजिस्टर नुम्बर 974100 2266 है",
+        "entities": {
+          "phone": "9741002266"
+        }
+      },
+      "kyc_address/pincode_with_hesitation/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "पिन कोट मुझे याद नहीं हाँ हाँ 5-6-0 0-3-4",
+        "entities": {
+          "pincode": "560034"
+        }
+      },
+      "kyc_address/verify_phone/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "मेरा रजिस्टर नुम्बर 97410, 02266, है",
+        "entities": {
+          "phone": "9741002266"
+        }
+      },
+      "kyc_address/pincode_with_hesitation/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "पिंकोट मुझे याद नहीं हाँ, हाँ 5-6-0-0 3-4",
+        "entities": {
+          "pincode": "560034"
+        }
+      },
+      "kyc_address/verify_phone/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "मेरा रजिस्टर नुम्बर 974100 2266 है",
+        "entities": {
+          "phone": "9741002266"
+        }
+      },
+      "kyc_address/pincode_with_hesitation/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "हाँ, पिन कोड है एक सेकंड 5, 6, 0, 0, 3, 4",
+        "entities": {
+          "pincode": "560034"
+        }
+      },
+      "mobile_recharge/which_number/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "नमबर है दबल नाइन, डबल एट, डबल सेवन, डबल सिक्स, डबल फाइव",
+        "entities": {
+          "phone": "9988776655"
+        }
+      },
+      "mobile_recharge/plan/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "299 रुपीज वाला पाक लगाद दू",
+        "entities": {
+          "amount": "299"
+        }
+      },
+      "mobile_recharge/which_number/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "नमबर है दबल नाइन, डबल एट, डबल सेवन, डबल सिक्स, डबल फाइव",
+        "entities": {
+          "phone": "9988776655"
+        }
+      },
+      "mobile_recharge/plan/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "299 रुपीज वाला पाक लगाद दू",
+        "entities": {
+          "amount": "299"
+        }
+      },
+      "mobile_recharge/which_number/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "नमबर है दबल नाइन, डबल एट, डबल सेवन, डबल सिक्स, डबल फाइव",
+        "entities": {
+          "phone": "9988776655"
+        }
+      },
+      "mobile_recharge/plan/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "299 रुपीज वाला पाक लगाद दू",
+        "entities": {
+          "amount": "299"
+        }
+      },
+      "otp_verification/reading_otp/s0": {
+        "ok": true,
+        "takes_tried": 2,
+        "heard": "रुखिये देखती हूँ हाँ, हाँ 482 915",
+        "entities": {
+          "otp": "482915"
+        }
+      },
+      "otp_verification/repeat_otp/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "फिर से बूलती हूँ 4-8-2 9-1-5",
+        "entities": {
+          "otp": "482915"
+        }
+      },
+      "otp_verification/reading_otp/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "रुखिये देखती हूँ हाँ, हाँ 482 915",
+        "entities": {
+          "otp": "482915"
+        }
+      },
+      "otp_verification/repeat_otp/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "फिर से बूलती हूँ 4-8-2 9-1-5",
+        "entities": {
+          "otp": "482915"
+        }
+      },
+      "otp_verification/reading_otp/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "रुखिये देखती हूँ हाँ, हाँ 482 915",
+        "entities": {
+          "otp": "482915"
+        }
+      },
+      "otp_verification/repeat_otp/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "फिर से बूलती हूँ 4-8-2 9-1-5",
+        "entities": {
+          "otp": "482915"
+        }
+      },
+      "refund_status/amount/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "अमाउंट था 2499 रुपे 10 दिन हो गए",
+        "entities": {
+          "amount": "2499"
+        }
+      },
+      "refund_status/ticket_sms/s0": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "टिकेट नंबर मेरे इस नंबर पर स्मी कर दीजिए 95051 17788",
+        "entities": {
+          "phone": "9505117788"
+        }
+      },
+      "refund_status/amount/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "2499 रूपीज का रीफंद है 15 दिन से इंतजार कर रही हूँ",
+        "entities": {
+          "amount": "2499"
+        }
+      },
+      "refund_status/ticket_sms/s1": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "टिकेट नंबर मेरे इस नंबर पर स्मी कर दीजिए 95051 17788",
+        "entities": {
+          "phone": "9505117788"
+        }
+      },
+      "refund_status/amount/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "2499 रूपीज का रीफंद है 15 दिन से इंतजार कर रही हूँ",
+        "entities": {
+          "amount": "2499"
+        }
+      },
+      "refund_status/ticket_sms/s2": {
+        "ok": true,
+        "takes_tried": 1,
+        "heard": "टिकेट नंबर मेरे इस नंबर पर स्मी कर दीजिए 95051 17788",
+        "entities": {
+          "phone": "9505117788"
+        }
+      }
+    }
+  }
+}
