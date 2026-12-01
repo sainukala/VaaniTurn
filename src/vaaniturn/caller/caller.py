@@ -40,6 +40,8 @@ class Turn:
     expect_entity: list[str]
     pauses: list[tuple[float, float]] = field(default_factory=list)   # (start, end) inside `audio`
     entities: dict[str, str] = field(default_factory=dict)            # key -> ground-truth value spoken here
+    segments: list = field(default_factory=list)                      # the speech/pause plan it was built from
+    speed: float = 1.0
 
     @property
     def duration_s(self) -> float:
@@ -71,29 +73,7 @@ class Caller:
         line = self.brain.say(beat, self.scenario, self.rng, self.history)
         segments = expand_line(line, self.scenario, self.rng)
         speed = self.scenario.persona.speech_rate
-        parts: list[np.ndarray] = []
-        pauses: list[tuple[float, float]] = []
-        t = 0.0
-        prev_speech = False
-        for seg in segments:
-            if seg.kind == "pause":
-                n = int(seg.seconds * SR)
-                if parts:  # a pause before any speech or after the last word is not a hesitation
-                    pauses.append((t, t + seg.seconds))
-                parts.append(np.zeros(n, np.float32))
-                t += seg.seconds
-                prev_speech = False
-            else:
-                if prev_speech:
-                    parts.append(np.zeros(int(WORD_GAP_S * SR), np.float32))
-                    t += WORD_GAP_S
-                x = self.tts.synthesize(seg.text, speed, seg.hint)
-                parts.append(x)
-                t += len(x) / SR
-                prev_speech = True
-        x = np.concatenate(parts) if parts else np.zeros(1, np.float32)
-        if pauses and segments[-1].kind == "pause":  # trailing pause: drop it from the ground truth
-            pauses = pauses[:-1]
+        x, pauses = assemble(segments, self.tts, speed)
         entities = {k: self.scenario.entities[k].value for k in _entities_in(line)}
         spoken_text = " ".join(s.text for s in segments if s.kind == "speech")
         if beat.kind == "respond":
@@ -104,7 +84,7 @@ class Caller:
         if beat.kind == "respond":  # backchannels and barge-ins are not turns the agent replies to
             self.history.append({"who": "caller", "text": spoken_text})
         return Turn(beat.id, beat.kind, spoken_text, x, SR, start, beat.expect, list(beat.expect_entity),
-                    pauses, entities)
+                    pauses, entities, segments=segments, speed=speed)
 
     # ------------------------------------------------------------- the call --
     def exchanges(self, agent_reply: Callable[[list[dict[str, str]]], str] | None = None) -> Iterator[Exchange]:
@@ -126,6 +106,32 @@ class Caller:
 
     def record_agent(self, text: str) -> None:
         self.history.append({"who": "agent", "text": text})
+
+
+def assemble(segments, tts: TTS, speed: float = 1.0) -> tuple[np.ndarray, list[tuple[float, float]]]:
+    """Speak each speech segment and insert exact silences for pauses. Returns (audio, pause spans)."""
+    parts: list[np.ndarray] = []
+    pauses: list[tuple[float, float]] = []
+    t = 0.0
+    prev_speech = False
+    for seg in segments:
+        if seg.kind == "pause":
+            if parts:  # a pause before any speech is not a hesitation
+                pauses.append((t, t + seg.seconds))
+            parts.append(np.zeros(int(seg.seconds * SR), np.float32))
+            t += seg.seconds
+            prev_speech = False
+        else:
+            if prev_speech:
+                parts.append(np.zeros(int(WORD_GAP_S * SR), np.float32))
+                t += WORD_GAP_S
+            x = tts.synthesize(seg.text, speed, seg.hint)
+            parts.append(x)
+            t += len(x) / SR
+            prev_speech = True
+    if pauses and segments and segments[-1].kind == "pause":  # trailing pause: not part of the ground truth
+        pauses = pauses[:-1]
+    return (np.concatenate(parts) if parts else np.zeros(1, np.float32)), pauses
 
 
 def _entities_in(line: str) -> list[str]:

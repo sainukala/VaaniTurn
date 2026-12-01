@@ -28,7 +28,7 @@ SR = 16000
 class TTS(Protocol):
     name: str
 
-    def synthesize(self, text: str, speed: float = 1.0, hint: str = "") -> np.ndarray: ...
+    def synthesize(self, text: str, speed: float = 1.0, hint: str = "", variant: int = 0) -> np.ndarray: ...
 
 
 class MacSayTTS:
@@ -47,7 +47,10 @@ class MacSayTTS:
         if self.cache:
             self.cache.mkdir(parents=True, exist_ok=True)
 
-    def synthesize(self, text: str, speed: float = 1.0, hint: str = "") -> np.ndarray:
+    def synthesize(self, text: str, speed: float = 1.0, hint: str = "", variant: int = 0) -> np.ndarray:
+        """`variant` > 0 renders an alternative take (slightly slower each time), used to replace a take
+        that failed the intelligibility check."""
+        speed = speed * (1 - 0.07 * variant)
         voice, wpm = self.voice, int(self.base_wpm * speed)
         if hint == "digits" and self.number_voice:
             voice, wpm = self.number_voice, int(self.number_wpm * speed)
@@ -114,7 +117,8 @@ class ParlerTTS:
         self._tok = AutoTokenizer.from_pretrained(self.MODEL)
         self._desc_tok = AutoTokenizer.from_pretrained(self._model.config.text_encoder._name_or_path)
 
-    def synthesize(self, text: str, speed: float = 1.0, hint: str = "") -> np.ndarray:
+    def synthesize(self, text: str, speed: float = 1.0, hint: str = "", variant: int = 0) -> np.ndarray:
+        """`variant` > 0 samples a different take (Parler is generative, so each seed sounds a bit different)."""
         description = self.description
         if speed >= 1.1:
             description = description.replace("moderate pace", "fast pace")
@@ -122,13 +126,13 @@ class ParlerTTS:
             description = description.replace("moderate pace", "slow pace")
         if hint == "digits" and self.english_digits:
             text = _comma_digits(_english_digit_words(text))
-        key = hashlib.sha1(f"{self.name}|{description}|{self.seed}|{text}".encode()).hexdigest()[:20]
+        key = hashlib.sha1(f"{self.name}|{description}|{self.seed + variant}|{text}".encode()).hexdigest()[:20]
         cached = self.cache / f"{key}.wav" if self.cache else None
         if cached and cached.exists():
             return audio.load(cached, SR)[0]
         if self._model is None:
             self._load()
-        self._torch.manual_seed(self.seed)
+        self._torch.manual_seed(self.seed + variant)
         d = self._desc_tok(description, return_tensors="pt").to(self.device)
         p = self._tok(text, return_tensors="pt").to(self.device)
         out = self._model.generate(input_ids=d.input_ids, attention_mask=d.attention_mask,
@@ -156,7 +160,7 @@ class SilentTTS:
 
     name = "silent-test"
 
-    def synthesize(self, text: str, speed: float = 1.0, hint: str = "") -> np.ndarray:
+    def synthesize(self, text: str, speed: float = 1.0, hint: str = "", variant: int = 0) -> np.ndarray:
         n = int(SR * 0.35 * max(1, len(text.split())) / speed)
         t = np.arange(n) / SR
         return (0.1 * np.sin(2 * np.pi * 180 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 4 * t))).astype(np.float32)
@@ -169,3 +173,23 @@ def _trim(x: np.ndarray, floor: float = 0.004, keep_s: float = 0.06) -> np.ndarr
         return x
     k = int(keep_s * SR)
     return x[max(0, loud[0] - k): loud[-1] + k]
+
+
+class VerifiedTTS:
+    """Wraps a voice and uses, for each phrase, the take that passed the intelligibility check.
+
+    The take numbers live in a small JSON manifest written by `vaaniturn verify-caller`
+    (see caller/verify.py). Phrases not in the manifest use take 0.
+    """
+
+    def __init__(self, base: TTS, manifest: str | Path):
+        import json
+
+        self.base = base
+        self.path = Path(manifest)
+        data = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+        self.takes: dict[str, int] = data.get("takes", {}).get(base.name, {})
+        self.name = f"{base.name}+verified"
+
+    def synthesize(self, text: str, speed: float = 1.0, hint: str = "", variant: int = 0) -> np.ndarray:
+        return self.base.synthesize(text, speed, hint, variant or self.takes.get(text, 0))

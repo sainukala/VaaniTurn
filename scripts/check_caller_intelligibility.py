@@ -10,88 +10,12 @@ the problem and the benchmark would blame the agent for it.
 
 import argparse
 import csv
-import re
-import unicodedata
 from pathlib import Path
 
 from vaaniturn import audio
 from vaaniturn.caller import Caller, MacSayTTS, ParlerTTS, load_scenarios
-from vaaniturn.caller.numbers import EN_0_19, EN_DIGITS, EN_TENS, HI_0_99
+from vaaniturn.scoring.entities import digit_string, judge, numbers_in  # noqa: F401
 from vaaniturn.phoneline import get_preset
-
-HI_VALUE = {w.replace("़", ""): i for i, w in enumerate(HI_0_99)} | {"पांच": 5, "छे": 6, "छः": 6, "साथ": 7, "बारे": 12}
-EN_VALUE = {w: i for i, w in enumerate(EN_0_19)} | {w: 10 * i for i, w in enumerate(EN_TENS) if w != "_"}
-SCALE = {"सौ": 100, "सो": 100, "हज़ार": 1000, "हजार": 1000, "लाख": 100000, "hundred": 100, "thousand": 1000, "lakh": 100000}
-DIGIT_WORD = {w.replace("़", ""): str(i) for i, w in enumerate(HI_0_99[:10])} | {w: str(i) for i, w in enumerate(EN_DIGITS)}
-# How Whisper actually spells spoken digits: Hindi spelling variants, and English digit words
-# written in Devanagari ("टू", "फाइव"). Nukta is stripped before lookup.
-DIGIT_VARIANTS = {
-    "0": "शून्य शुन्य शून्या शूनिय शूनय शोन्य सुन्य जीरो जिरो जेरो जरो",
-    "1": "इक वन",
-    "2": "दू टू ट्रो टु",
-    "3": "तीम थ्री त्री",
-    "4": "फोर फॉर",
-    "5": "पांच पाच फाइव फाईव फव",
-    "6": "छः छे छै सिक्स",
-    "7": "साथ सेवन सेवेन सिवन",
-    "8": "आट आथ आत एट",
-    "9": "नो नाइन नाईन",
-}
-for _d, _words in DIGIT_VARIANTS.items():
-    DIGIT_WORD.update({w: _d for w in _words.split()})
-REPEAT = {"double": 2, "डबल": 2, "दबल": 2, "दूबल": 2, "triple": 3, "ट्रिपल": 3}
-DEVANAGARI_DIGITS = {ord("०") + i: str(i) for i in range(10)}
-
-
-def tokens(text: str) -> list[str]:
-    text = unicodedata.normalize("NFC", text).translate(DEVANAGARI_DIGITS).lower().replace("़", "")
-    # Devanagari vowel signs are not \w, so split on spaces and punctuation instead of on \w
-    text = re.sub(r"(?<=\d),(?=\d{3})", "", text)
-    text = re.sub(r"[.,!?;:\u0964\u0965\"'()\-]", " ", text)
-    return re.findall(r"\d+|[^\s\d]+", text)
-
-
-def digit_string(text: str) -> str:
-    out, toks, i = [], tokens(text), 0
-    while i < len(toks):
-        t = toks[i]
-        if t.isdigit():
-            out.append(t)
-        elif t in REPEAT and i + 1 < len(toks) and (toks[i + 1] in DIGIT_WORD or toks[i + 1].isdigit()):
-            nxt = toks[i + 1]
-            out.append((nxt if nxt.isdigit() else DIGIT_WORD[nxt]) * REPEAT[t])
-            i += 1
-        elif t in DIGIT_WORD:
-            out.append(DIGIT_WORD[t])
-        i += 1
-    return "".join(out)
-
-
-def numbers_in(text: str) -> set[int]:
-    """Every number heard, as digits or as Hindi / English number words."""
-    found, total, cur, seen = set(), 0, 0, False
-    for t in tokens(text) + ["."]:
-        if t.isdigit():
-            found.add(int(t))
-        elif t in HI_VALUE or t in EN_VALUE:
-            cur += HI_VALUE.get(t, EN_VALUE.get(t, 0)) if t in HI_VALUE else EN_VALUE[t]
-            seen = True
-        elif t in SCALE and seen or t in SCALE and cur:
-            if SCALE[t] == 100:
-                cur = max(cur, 1) * 100
-            else:
-                total += max(cur, 1) * SCALE[t]
-                cur = 0
-            seen = True
-        else:
-            if seen:
-                found.add(total + cur)
-            total, cur, seen = 0, 0, False
-    joined = "".join(re.findall(r"\d+", text.replace(",", "")))
-    if joined:
-        found.add(int(joined))
-    return found
-
 
 def main() -> None:
     p = argparse.ArgumentParser()
@@ -146,14 +70,6 @@ def main() -> None:
         for typ in sorted({r["type"] for r in rows}):
             sel = [r for r in rows if r["preset"] == preset and r["type"] == typ]
             print(f"{preset:14s} {typ:14s} {sum(r['ok'] for r in sel)}/{len(sel)}")
-
-
-def judge(typ: str, truth: str, heard: str) -> bool:
-    if typ in {"pincode", "phone", "otp", "account_last4"}:
-        return truth in digit_string(heard)
-    if typ == "amount_inr":
-        return int(truth) in numbers_in(heard)
-    return truth.replace(" ", "") in heard.replace(" ", "")
 
 
 def rescore(path: Path) -> None:
