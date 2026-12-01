@@ -16,6 +16,8 @@ dependencies = [
 # Local, free ASR used to measure how much each phone-line condition hurts recognition.
 wer = ["faster-whisper>=1.0", "jiwer>=3.0", "datasets>=2.18"]
 dev = ["pytest>=8"]
+# Open-source Hindi caller voice (large download: PyTorch + ~3.8 GB model).
+parler = ["torch>=2.2", "parler-tts==0.2.3"]
 
 [project.scripts]
 vaaniturn = "vaaniturn.cli:main"

@@ -49,7 +49,12 @@ A quick reference of the technical terms used in this project, explained with ev
 | **Entity accuracy** | Whether every digit of every entity was understood correctly. | Getting 560034 as 560043 fails the call. |
 | **Task success** | Whether the caller's goal was actually achieved. | The address really got updated. |
 | **Scenario / persona** | A scripted test call: who the caller is, what they want, what they'll say. | "Retired teacher in Lucknow wants to change her KYC address." |
-| **Synthetic caller** | An AI that plays the caller, with a generated voice. | |
+| **Synthetic caller** | A program that plays the caller, with a generated voice. | |
+| **Beat** | One thing the caller says in a scenario, with when it happens and what a good agent should do. | "Give the pincode, with a pause in the middle." |
+| **Ground truth** | The correct answer the scorer checks against, fixed before the call. | The pincode really is 560034. |
+| **Seed (caller)** | Fixes which wording and timing the caller uses, so every vendor hears the identical call. | |
+| **Intelligibility check** | Transcribing the caller's own voice to make sure a good listener could understand it. If not, the voice is at fault, not the agent. | |
+| **TTS voice / Lekha, Tara, Divya** | Lekha (Hindi) and Tara (Indian English) are free female voices built into macOS; Divya is a female voice of the open-source Indic Parler-TTS model. | |
 
 ## Measuring
 

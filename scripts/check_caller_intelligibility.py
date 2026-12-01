@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 
 from vaaniturn import audio
-from vaaniturn.caller import Caller, MacSayTTS, load_scenarios
+from vaaniturn.caller import Caller, MacSayTTS, ParlerTTS, load_scenarios
 from vaaniturn.caller.numbers import EN_0_19, EN_DIGITS, EN_TENS, HI_0_99
 from vaaniturn.phoneline import get_preset
 
@@ -82,6 +82,7 @@ def main() -> None:
     p.add_argument("--seeds", type=int, default=2)
     p.add_argument("--voice", default="Lekha")
     p.add_argument("--number-voice", default=None)
+    p.add_argument("--engine", choices=["say", "parler"], default="say")
     p.add_argument("--model", default="large-v3-turbo")
     p.add_argument("--scenarios", default="scenarios")
     args = p.parse_args()
@@ -90,7 +91,8 @@ def main() -> None:
     from faster_whisper import WhisperModel
 
     model = WhisperModel(args.model, device="auto", compute_type="int8")
-    tts = MacSayTTS(args.voice, cache_dir="data/tts_cache", number_voice=args.number_voice)
+    tts = (ParlerTTS("Divya" if args.voice == "Lekha" else args.voice, cache_dir="data/tts_cache") if args.engine == "parler"
+           else MacSayTTS(args.voice, cache_dir="data/tts_cache", number_voice=args.number_voice))
     out = Path(args.output)
     rows = []
     for sc in load_scenarios(args.scenarios).values():

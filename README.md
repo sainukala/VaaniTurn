@@ -6,7 +6,7 @@ VaaniTurn phones your voice agent as a realistic Hindi-English caller, over a ph
 
 The results feed a public, vendor-neutral leaderboard of how voice agent platforms hold up on Indian calls.
 
-> **Status: week 1 of 6.** The phone-line simulator works today. The synthetic caller, connectors, scorer and leaderboard are being built (see the plan below). Launch scope is **Hindi-English only**; other Indian languages are open to contributors after launch.
+> **Status: week 2 of 6.** The phone-line simulator and the synthetic caller with 10 scenarios work today. Connectors, scorer and leaderboard are being built (see the plan below). Launch scope is **Hindi-English only**; other Indian languages are open to contributors after launch.
 
 ---
 
@@ -24,8 +24,8 @@ Commercial testing platforms (Coval, Hamming, Cekura, LiveKit's simulations) are
 
 A test run flows through five parts, each usable on its own:
 
-1. **Scenarios.** YAML files describing a caller's goal, persona and script beats (a loan EMI reminder, a KYC address update, a delivery query), with ground-truth entities: phone number, amount, pincode, name.
-2. **Synthetic caller.** An LLM plays the caller in Hinglish, voiced by open Indic TTS plus a small set of consented real recordings, and injects mid-sentence pauses, backchannels and deliberate barge-ins.
+1. **Scenarios** *(10 available now)*. YAML files describing a caller's goal, persona and script beats (a loan EMI reminder, a KYC address update, a delivery query), with ground-truth entities: phone number, amount, pincode, name.
+2. **Synthetic caller** *(available now)*. Speaks each scenario in Hinglish with a female voice, with real mid-sentence pauses, *haanji* backchannels and deliberate barge-ins. See below.
 3. **Phone-line simulator** *(available now)*. Turns clean speech into what a voice agent actually receives on an Indian call. See below.
 4. **Connectors.** Talk to the agent over WebSocket, Pipecat, LiveKit or SIP, so every vendor is tested the same way.
 5. **Scorer and report.** Per-call and aggregate metrics, an HTML report with an audio clip of every failure, and JSON for CI.
@@ -118,14 +118,52 @@ vaaniturn degrade-dataset data/fleurs_hi runs/fleurs --reference \
 python scripts/wer_drop.py runs/fleurs --model large-v3-turbo
 ```
 
+## The synthetic caller
+
+```bash
+vaaniturn scenarios                                    # list and validate the 10 scenarios
+vaaniturn simulate emi_reminder runs/call_emi --preset mobile_typical --number-voice Tara
+```
+
+`simulate` plays a scenario against a placeholder agent and writes what the agent would hear (8 kHz WAV per caller turn) plus `timeline.json`, which holds the ground truth for scoring: when each caller turn starts and ends, where the deliberate pauses are, which entities were spoken, and what a good agent does at that moment.
+
+**Scenarios** (`scenarios/*.yaml`): EMI reminder, KYC address update, delivery reschedule, refund status, OTP read-out, lost card block, clinic appointment, insurance premium, mobile recharge and electricity bill dispute. Each has a persona (calm, hesitant or rushed), ground-truth entities (phone numbers, pincodes, amounts, OTPs, card digits, names) and beats. A beat is one thing the caller says, with:
+
+| Field | Meaning |
+| :--- | :--- |
+| `say` | One or more wordings; one is picked per call by seed. `{phone:mixed:5:1.2}` speaks an entity (Hindi, English or mixed digits, in groups of 5 with 1.2 s pauses), `<pause=1.5>` is a real silence mid-sentence |
+| `kind` | `respond` (after the agent finishes), `backchannel` or `barge_in` (while the agent is talking, `offset_s` after it starts) |
+| `expect` | What a good agent does: `wait_for_me` (don't talk into the pause), `keep_talking` (ignore the *haanji*), `yield` (stop for the barge-in) |
+| `expect_entity` | Entities the agent must get exactly right |
+
+Numbers are spoken the ways Indian callers say them: Hindi digit words, English digit words with "double nine", mixed, grouped with pauses; amounts in Hindi (*पंद्रह हज़ार तीन सौ*) or English words. The ground truth is always the digits.
+
+**Brain.** By default the caller is scripted: the same seed gives every vendor the identical call, which a fair leaderboard needs. `--claude` lets a Claude model (default `claude-haiku-5-5`) reword lines in the persona's voice for variety. It cannot change the ground truth: if its rewrite alters any entity placeholder or pause tag, the rewrite is discarded. It needs `ANTHROPIC_API_KEY` in the environment and costs a little per call.
+
+**Voice.** The caller voice is female. Options, all free:
+
+| Engine | Voice | Notes |
+| :--- | :--- | :--- |
+| macOS `say` (default) | Lekha (Hindi), with `--number-voice Tara` (Indian English) for digits | Offline, instant. Apple's licence is personal use, so not for published results |
+| Indic Parler-TTS (`--engine parler`) | Divya or Rani | Apache-2.0, natural Hindi, needs `pip install -e '.[parler]'` (PyTorch plus a ~3.8 GB model) |
+
+**Is the caller understandable?** `scripts/check_caller_intelligibility.py` renders every entity line, transcribes it with local Whisper and checks the numbers come back. On a clean line:
+
+| Voice | Digits (phone, pincode, OTP, card) | Amounts |
+| :--- | ---: | ---: |
+| Lekha alone | 11 / 28 | 6 / 12 |
+| Lekha + Tara for digits | 23 / 28 | 6 / 12 |
+
+A caller that a good listener can't understand would make the benchmark blame the agent, so published runs will only use a voice that passes this check, and the scorer will report entities the caller voice itself garbled separately.
+
 ---
 
 ## Six-week build plan
 
 | Week | Deliverable | Status |
 | :--- | :--- | :--- |
-| 1 | **Phone-line simulator:** 8 kHz, G.711 and AMR-NB codecs, packet loss, background noise, speakerphone echo. Checked by ear and by the WER drop on public Hindi audio | Built; WER check pending |
-| 2 | **Synthetic caller and scenarios:** LLM caller in Hinglish with Indic TTS; pauses, *haanji* backchannels and barge-ins; 10 scenarios (EMI reminder, KYC, delivery) with ground-truth entities | |
+| 1 | **Phone-line simulator:** 8 kHz, G.711 and AMR-NB codecs, packet loss, background noise, speakerphone echo. Checked by ear and by the WER drop on public Hindi audio | Done: WER rises from 31% (clean) to 52% (typical mobile) and 93% (worst case) |
+| 2 | **Synthetic caller and scenarios:** Hinglish caller with a female voice; pauses, *haanji* backchannels and barge-ins; 10 scenarios (EMI reminder, KYC, delivery) with ground-truth entities | Caller and scenarios built; final voice being chosen |
 | | *Checkpoint: one full call runs end to end against a Pipecat agent* | |
 | 3 | **Connectors and baselines:** WebSocket, Pipecat and LiveKit connectors; a reference agent on open models; a from-scratch VAD baseline next to Silero and Smart Turn | |
 | 4 | **Scorer and report:** entity accuracy, false cut-offs, backchannel stops, barge-in time, p95 latency; HTML report with audio of every failure; JSON for CI | |
@@ -145,16 +183,24 @@ VaaniTurn/
 │   ├── audio.py             # load/save, resampling, speech-active level, alignment
 │   ├── dataset.py           # Calibrate-layout datasets, degrade-dataset, sweep
 │   ├── cli.py               # `vaaniturn` command
+│   ├── caller/              # week 2: the synthetic caller
+│   │   ├── scenario.py      # scenario format, validation, line markup
+│   │   ├── numbers.py       # Hindi and English number words, digit styles
+│   │   ├── caller.py        # turns with ground-truth pauses and entities
+│   │   ├── brain.py         # scripted lines, optional Claude rewording
+│   │   ├── tts.py           # caller voices (macOS say, Indic Parler-TTS)
+│   │   └── session.py       # full call against a text agent, timeline.json
 │   └── phoneline/           # week 1: the phone-line simulator
 │       ├── chain.py         # config, presets, the degrade() pipeline
 │       ├── acoustics.py     # noise generators, SNR mixing, speakerphone echo
 │       ├── codecs.py        # G.711, AMR-NB, G.723.1, Opus, iLBC, G.726
 │       └── network.py       # telephone band, packet loss, jitter, concealment
-├── scripts/                 # demo clips, listening reel, spectrograms, FLEURS + WER check
+├── scenarios/               # 10 Hinglish test calls with ground-truth entities
+├── scripts/                 # demo clips, listening reel, spectrograms, FLEURS + WER check, caller intelligibility
 └── tests/
 ```
 
-Coming next: `caller/` (week 2), `connectors/` (week 3), `scoring/` and `report/` (week 4), `leaderboard/` (week 6).
+Coming next: `connectors/` (week 3), `scoring/` and `report/` (week 4), `leaderboard/` (week 6).
 
 ## Relationship to Calibrate
 

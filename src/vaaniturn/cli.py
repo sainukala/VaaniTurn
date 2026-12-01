@@ -7,7 +7,7 @@ import json
 import sys
 
 from . import __version__, audio
-from .caller import ClaudeBrain, MacSayTTS, Caller, load_scenarios
+from .caller import ClaudeBrain, MacSayTTS, ParlerTTS, Caller, load_scenarios
 from .caller.session import run_text_call
 from .dataset import degrade_dataset, make_reference_copy, sweep
 from .phoneline import codecs, degrade, get_preset, presets
@@ -71,7 +71,9 @@ def cmd_simulate(args: argparse.Namespace) -> None:
     scenarios = load_scenarios(args.folder)
     sc = scenarios[args.scenario]
     brain = ClaudeBrain(args.model) if args.claude else None
-    caller = Caller(sc, MacSayTTS(args.voice, cache_dir=args.cache, number_voice=args.number_voice), seed=args.seed, brain=brain)
+    tts = (ParlerTTS(args.voice if args.voice != "Lekha" else "Divya", cache_dir=args.cache) if args.engine == "parler"
+           else MacSayTTS(args.voice, cache_dir=args.cache, number_voice=args.number_voice))
+    caller = Caller(sc, tts, seed=args.seed, brain=brain)
 
     def echo_agent(history):
         return "जी, मैंने नोट कर लिया। क्या मैं आपकी और कुछ मदद कर सकता हूँ?"
@@ -130,6 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--voice", default="Lekha", help="macOS voice; Lekha is the female Hindi voice")
     sp.add_argument("--cache", default="data/tts_cache")
     sp.add_argument("--number-voice", default=None, help="second voice for digits and amounts, e.g. Tara")
+    sp.add_argument("--engine", choices=["say", "parler"], default="say", help="say: macOS voices; parler: Indic Parler-TTS")
     sp.add_argument("--seed", type=int, default=0)
     sp.add_argument("--claude", action="store_true",
                     help="let a Claude model reword lines (needs ANTHROPIC_API_KEY, small API cost)")

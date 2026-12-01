@@ -74,6 +74,65 @@ def _english_digit_words(text: str) -> str:
     return text
 
 
+class ParlerTTS:
+    """AI4Bharat Indic Parler-TTS (Apache-2.0): open-source, natural Hindi, female speakers "Divya" and "Rani".
+
+    Optional and heavy (PyTorch plus a ~3.8 GB model), so it lives in its own extra:
+        pip install -e '.[parler]'
+    Slower than `say` (seconds per phrase on a laptop), but every phrase is cached on disk.
+    The voice is chosen by a plain-English description, which also sets pace and recording quality.
+    """
+
+    MODEL = "ai4bharat/indic-parler-tts"
+
+    def __init__(self, speaker: str = "Divya", description: str | None = None, cache_dir: str | Path | None = None,
+                 device: str | None = None, seed: int = 0):
+        self.speaker = speaker
+        self.description = description or (
+            f"{speaker} speaks at a moderate pace in a clear, close-sounding recording with very little background noise.")
+        self.name = f"indic-parler:{speaker}"
+        self.cache = Path(cache_dir) if cache_dir else None
+        if self.cache:
+            self.cache.mkdir(parents=True, exist_ok=True)
+        self.device = device
+        self.seed = seed
+        self._model = None
+
+    def _load(self):
+        import torch
+        from parler_tts import ParlerTTSForConditionalGeneration
+        from transformers import AutoTokenizer
+
+        self.device = self.device or ("mps" if torch.backends.mps.is_available() else "cpu")
+        self._torch = torch
+        self._model = ParlerTTSForConditionalGeneration.from_pretrained(self.MODEL).to(self.device)
+        self._tok = AutoTokenizer.from_pretrained(self.MODEL)
+        self._desc_tok = AutoTokenizer.from_pretrained(self._model.config.text_encoder._name_or_path)
+
+    def synthesize(self, text: str, speed: float = 1.0, hint: str = "") -> np.ndarray:
+        description = self.description
+        if speed >= 1.1:
+            description = description.replace("moderate pace", "fast pace")
+        elif speed <= 0.9:
+            description = description.replace("moderate pace", "slow pace")
+        key = hashlib.sha1(f"{self.name}|{description}|{self.seed}|{text}".encode()).hexdigest()[:20]
+        cached = self.cache / f"{key}.wav" if self.cache else None
+        if cached and cached.exists():
+            return audio.load(cached, SR)[0]
+        if self._model is None:
+            self._load()
+        self._torch.manual_seed(self.seed)
+        d = self._desc_tok(description, return_tensors="pt").to(self.device)
+        p = self._tok(text, return_tensors="pt").to(self.device)
+        out = self._model.generate(input_ids=d.input_ids, attention_mask=d.attention_mask,
+                                   prompt_input_ids=p.input_ids, prompt_attention_mask=p.attention_mask)
+        x = audio.resample(out.cpu().numpy().squeeze().astype(np.float32), self._model.config.sampling_rate, SR)
+        x = _trim(x / max(1e-6, float(np.abs(x).max())) * 0.7)
+        if cached:
+            audio.save(cached, x, SR)
+        return x
+
+
 class SilentTTS:
     """For tests: a quiet tone of plausible length (about 0.35 s per word)."""
 
