@@ -257,7 +257,7 @@ How a call is scored:
 Its most common failures: not confirming a number (19), slow replies over 3 s (16), stopping on *haanji* (14), reading back a wrong number (8). In the first run it also answered in English most of the time despite its instructions; a stricter prompt fixed that, and this table is from the fixed agent. The judge alone would have passed 70% of calls; with exact entity checks, 10% pass.
 
 
-**First vendor run: Sarvam Voice Agents (Samvaad)**, connected through Sarvam's own SDK (`--samvaad org/workspace/app`), configured with the standard instructions (`agents/AGENT_INSTRUCTIONS.md`). *Early results: one seed per scenario, synthetic caller; shared with Sarvam's team for comment.*
+**First vendor run: Sarvam Voice Agents (Samvaad)**, connected through Sarvam's own SDK (`--samvaad org/workspace/app`), configured with the standard instructions (`agents/AGENT_INSTRUCTIONS.md`). *Early results: one seed per scenario, synthetic caller; to be shared with Sarvam's team before wider publication.*
 
 ![First results](docs/img/first_results.png)
 
