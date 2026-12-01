@@ -7,6 +7,8 @@ import json
 import sys
 
 from . import __version__, audio
+from .caller import ClaudeBrain, MacSayTTS, Caller, load_scenarios
+from .caller.session import run_text_call
 from .dataset import degrade_dataset, make_reference_copy, sweep
 from .phoneline import codecs, degrade, get_preset, presets
 
@@ -57,6 +59,28 @@ def cmd_sweep(args: argparse.Namespace) -> None:
     print(f"wrote {out} ({out / 'conditions.csv'})")
 
 
+def cmd_scenarios(args: argparse.Namespace) -> None:
+    for sc in load_scenarios(args.folder).values():
+        kinds = [b.kind for b in sc.beats]
+        print(f"{sc.id:22s} {sc.persona.style:9s} {len(kinds):2d} beats "
+              f"(pauses {sum(any('<pause=' in l for l in b.say) for b in sc.beats)}, "
+              f"backchannels {kinds.count('backchannel')}, barge-ins {kinds.count('barge_in')})  {sc.title}")
+
+
+def cmd_simulate(args: argparse.Namespace) -> None:
+    scenarios = load_scenarios(args.folder)
+    sc = scenarios[args.scenario]
+    brain = ClaudeBrain(args.model) if args.claude else None
+    caller = Caller(sc, MacSayTTS(args.voice, cache_dir=args.cache, number_voice=args.number_voice), seed=args.seed, brain=brain)
+
+    def echo_agent(history):
+        return "जी, मैंने नोट कर लिया। क्या मैं आपकी और कुछ मदद कर सकता हूँ?"
+
+    events = run_text_call(caller, echo_agent, get_preset(args.preset), args.output, seed=args.seed)
+    for e in events:
+        print(f"{e.t_start:6.1f}-{e.t_end:6.1f}s {e.who:6s} {e.kind:11s} {e.text[:70]}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="vaaniturn", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
@@ -93,6 +117,24 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--vary", action="append", required=True, metavar="KEY=V1,V2",
                     help="e.g. --vary noise.snr_db=30,10,0 --vary codec.name=g711u,amrnb")
     sp.set_defaults(func=cmd_sweep)
+
+    sp = sub.add_parser("scenarios", help="list and validate scenario files")
+    sp.add_argument("folder", nargs="?", default="scenarios")
+    sp.set_defaults(func=cmd_scenarios)
+
+    sp = sub.add_parser("simulate", help="play one scenario against a placeholder agent and write the caller audio")
+    sp.add_argument("scenario")
+    sp.add_argument("output")
+    sp.add_argument("--folder", default="scenarios")
+    sp.add_argument("--preset", default="mobile_typical")
+    sp.add_argument("--voice", default="Lekha", help="macOS voice; Lekha is the female Hindi voice")
+    sp.add_argument("--cache", default="data/tts_cache")
+    sp.add_argument("--number-voice", default=None, help="second voice for digits and amounts, e.g. Tara")
+    sp.add_argument("--seed", type=int, default=0)
+    sp.add_argument("--claude", action="store_true",
+                    help="let a Claude model reword lines (needs ANTHROPIC_API_KEY, small API cost)")
+    sp.add_argument("--model", default="claude-haiku-5-5")
+    sp.set_defaults(func=cmd_simulate)
     return p
 
 

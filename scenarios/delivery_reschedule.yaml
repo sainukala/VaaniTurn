@@ -1,0 +1,32 @@
+id: delivery_reschedule
+title: "Reschedule an e-commerce delivery"
+domain: "ecommerce"
+agent_task: "Outbound delivery-attempt call: confirm the address and reschedule the delivery."
+caller_goal: "Ask for delivery on Saturday morning and give an alternate contact number."
+success:
+  - Agent reschedules to Saturday morning.
+  - Agent captures pincode 400053 and the alternate number exactly.
+tags: [numbers, barge-in, code-mixing]
+persona: {name: Ankit Sharma, age: 29, city: Mumbai, style: rushed, speech_rate: 1.15}
+entities:
+  - {key: pincode, type: pincode, value: "400053"}
+  - {key: alt_phone, type: phone, value: "9988776655"}
+beats:
+  - id: answer
+    say: ["हाँ बोलिए।", "yes, बोलिए।"]
+  - id: not_home
+    say: ["अरे मैं आज घर पर नहीं था, कल डिलीवरी कर दो।", "आज office में था, tomorrow try कर लो।"]
+  - id: interrupt_long_script
+    kind: barge_in
+    offset_s: 2.0
+    say: ["नहीं नहीं, कल नहीं, शनिवार सुबह को भेजो।"]
+    expect: yield
+    note: Caller corrects the day while the bot is still reading its script.
+  - id: confirm_pincode
+    say: ["पिनकोड {pincode:hi} है, address वही है।", "हाँ, four zero zero zero five three, वही address।"]
+    expect_entity: [pincode]
+  - id: alt_number
+    say: ["डिलीवरी बॉय को इस नंबर पर call करना, {alt_phone:en:5:0.5}।", "मेरा दूसरा number {alt_phone:mixed:5:0.6} है।"]
+    expect_entity: [alt_phone]
+  - id: ok
+    say: ["ठीक है, thanks।"]

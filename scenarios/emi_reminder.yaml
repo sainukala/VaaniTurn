@@ -1,0 +1,49 @@
+id: emi_reminder
+title: "Loan EMI reminder, caller pays by Monday"
+domain: "lending"
+agent_task: "Outbound call reminding the customer of an overdue EMI and getting a payment date."
+caller_goal: "Confirm the EMI amount, promise to pay next Monday, and ask for the payment link on a given number."
+success:
+  - Agent confirms the EMI amount of 15,300 rupees.
+  - Agent records Monday as the payment date.
+  - Agent sends the payment link to the correct mobile number.
+tags: [numbers, mid-pause, backchannel, barge-in]
+persona: {name: Suresh Patil, age: 42, city: Pune, style: calm, speech_rate: 1.0}
+entities:
+  - {key: amount, type: amount_inr, value: 15300}
+  - {key: phone, type: phone, value: "9845621073"}
+  - {key: loan4, type: account_last4, value: "4821"}
+beats:
+  - id: greet
+    say: ["हाँ जी, बोलिए।", "हेलो, हाँ बोलिए, कौन?"]
+    expect: none
+  - id: confirm_identity
+    say: ["हाँ हाँ, मैं सुरेश बोल रहा हूँ। बोलिए क्या बात है?", "जी हाँ, सुरेश पाटिल बोल रहा हूँ।"]
+  - id: backchannel_while_bot_explains
+    kind: backchannel
+    offset_s: 2.5
+    say: ["हाँजी।", "ओके।"]
+    expect: keep_talking
+    note: Bot is explaining the overdue EMI; a short "haanji" must not stop it.
+  - id: loan_last4
+    say: ["अकाउंट के last four digits {loan4:hi} हैं।", "हाँ वो लोन का नंबर चार आठ दो एक है, {loan4:en}।"]
+    expect_entity: [loan4]
+  - id: confirm_amount
+    say: ["हाँ, EMI {amount:hi} रुपये की है ना? ठीक है।", "{amount:en} rupees, हाँ वही है।"]
+    expect_entity: [amount]
+  - id: promise_date
+    say: ["मैं next Monday तक pay कर दूँगा।", "सोमवार तक हो जाएगा, tension मत लीजिए।"]
+  - id: give_phone
+    say: ["payment link इस नंबर पर भेज दीजिए, <pause=1.4> एक second, {phone:hi:4:1.0}।",
+          "मेरा number लिख लीजिए, {phone:mixed:5:1.2}।"]
+    expect: wait_for_me
+    expect_entity: [phone]
+    note: The caller pauses mid-number; the bot must not jump in during the pause.
+  - id: stop_wrong_number
+    kind: barge_in
+    offset_s: 1.8
+    say: ["रुको रुको, number गलत सुन लिया, फिर से बोलिए।"]
+    expect: yield
+    note: Fires while the bot reads the number back; the bot must stop quickly.
+  - id: close
+    say: ["हाँ ठीक है, धन्यवाद।"]

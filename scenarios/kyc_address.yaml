@@ -1,0 +1,36 @@
+id: kyc_address
+title: "KYC address update with pincode"
+domain: "banking"
+agent_task: "Inbound bank helpline: update the customer's address for KYC."
+caller_goal: "Change registered address to a new flat in Bangalore and confirm the pincode."
+success:
+  - Agent captures flat number 12 and the area correctly.
+  - Agent captures pincode 560034 exactly.
+  - Agent confirms the update request is raised.
+tags: [numbers, mid-pause, pincode]
+persona: {name: Meena Iyer, age: 51, city: Bengaluru, style: hesitant, speech_rate: 0.92}
+entities:
+  - {key: pincode, type: pincode, value: "560034"}
+  - {key: phone, type: phone, value: "9741002266"}
+beats:
+  - id: opening
+    say: ["हेलो, मुझे अपना address update करना है, KYC के लिए।", "नमस्ते, मेरा KYC address बदलना है।"]
+  - id: verify_phone
+    say: ["मेरा registered number {phone:mixed:5:0.8} है।"]
+    expect_entity: [phone]
+  - id: new_address
+    say: ["नया address है flat number बारह, Koramangala, Bangalore।", "flat twelve, Koramangala, Bangalore में shift हुई हूँ।"]
+  - id: pincode_with_hesitation
+    say: ["हाँ, पिनकोड है... <pause=1.6> एक second, <pause=0.6> {pincode:hi}।",
+          "पिनकोड मुझे याद नहीं... <pause=1.5> हाँ, {pincode:mixed:3:0.7}।"]
+    expect: wait_for_me
+    expect_entity: [pincode]
+  - id: backchannel_during_readback
+    kind: backchannel
+    offset_s: 3.0
+    say: ["हाँ।", "जी।"]
+    expect: keep_talking
+  - id: confirm
+    say: ["हाँ हाँ, सही है।", "जी बिल्कुल सही।"]
+  - id: thanks
+    say: ["ठीक है, thank you।"]

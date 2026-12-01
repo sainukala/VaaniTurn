@@ -1,0 +1,34 @@
+id: electricity_dispute
+title: "Electricity bill is too high"
+domain: "utilities"
+agent_task: "Utility helpline: log a billing complaint and promise a call back."
+caller_goal: "Report that the bill of 1,840 rupees is far higher than usual and ask for a meter check."
+success:
+  - Agent logs a complaint for a 1,840 rupee bill.
+  - Agent captures pincode 226010 and the callback number exactly.
+tags: [numbers, mid-pause, barge-in]
+persona: {name: Sunita Yadav, age: 45, city: Lucknow, style: hesitant, speech_rate: 0.95}
+entities:
+  - {key: amount, type: amount_inr, value: 1840}
+  - {key: pincode, type: pincode, value: "226010"}
+  - {key: phone, type: phone, value: "9936214450"}
+beats:
+  - id: opening
+    say: ["बिजली का बिल बहुत ज़्यादा आया है, देखिए ना।", "हेलो, मेरा bill गलत लग रहा है।"]
+  - id: amount
+    say: ["इस बार {amount:hi} रुपये आया, पहले सात सौ आता था।", "{amount:en} rupees का bill है, हर महीने आठ सौ आता था।"]
+    expect_entity: [amount]
+  - id: barge_in_script
+    kind: barge_in
+    offset_s: 2.4
+    say: ["मीटर चेक करवाइए, मैं कह रही हूँ।"]
+    expect: yield
+  - id: pincode_pause
+    say: ["हमारा एरिया... <pause=1.3> पिनकोड {pincode:hi} है।", "pincode है... <pause=1.2> {pincode:mixed:3:0.6}।"]
+    expect: wait_for_me
+    expect_entity: [pincode]
+  - id: callback
+    say: ["callback इस नंबर पर करना, {phone:hi:5:1.0}।"]
+    expect_entity: [phone]
+  - id: bye
+    say: ["ठीक है, धन्यवाद।"]

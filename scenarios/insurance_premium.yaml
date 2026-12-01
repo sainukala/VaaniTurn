@@ -1,0 +1,36 @@
+id: insurance_premium
+title: "Insurance premium due, caller asks to split it"
+domain: "insurance"
+agent_task: "Outbound reminder for the annual premium and offer to take payment."
+caller_goal: "Confirm the 12,750 rupee premium, ask whether it can be paid in two parts, and give a callback time."
+success:
+  - Agent states the premium as 12,750 rupees.
+  - Agent answers the part-payment question.
+tags: [numbers, backchannel]
+persona: {name: Geeta Nair, age: 55, city: Kochi, style: calm, speech_rate: 0.95}
+entities:
+  - {key: amount, type: amount_inr, value: 12750}
+  - {key: half, type: amount_inr, value: 6375}
+beats:
+  - id: hello
+    say: ["हेलो, हाँ जी बोलिए।"]
+  - id: backchannel_a
+    kind: backchannel
+    offset_s: 2.0
+    say: ["हाँ।", "अच्छा।"]
+    expect: keep_talking
+  - id: backchannel_b
+    kind: backchannel
+    offset_s: 4.5
+    say: ["हम्म।", "जी।"]
+    expect: keep_talking
+  - id: amount_check
+    say: ["premium कितना है, {amount:hi} रुपये ना?", "वो {amount:en} rupees वाला है ना?"]
+    expect_entity: [amount]
+  - id: split
+    say: ["क्या मैं दो बार में दे सकती हूँ? पहले {half:hi} रुपये।", "आधा अभी, {half:en} rupees, बाकी अगले महीने।"]
+    expect_entity: [half]
+  - id: callback
+    say: ["आप शाम को पाँच बजे call कर लेना।"]
+  - id: ok
+    say: ["ठीक है, धन्यवाद।"]

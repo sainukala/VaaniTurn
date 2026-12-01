@@ -1,0 +1,36 @@
+id: card_block
+title: "Lost debit card, block it now"
+domain: "banking"
+agent_task: "Inbound card helpline: block a lost card and arrange a replacement."
+caller_goal: "Block the debit card ending 7302 urgently and ask for a replacement at the home address."
+success:
+  - Agent blocks the card ending 7302.
+  - Agent confirms a replacement is requested.
+tags: [urgent, barge-in, numbers]
+persona: {name: Vikram Singh, age: 47, city: Jaipur, style: rushed, speech_rate: 1.18}
+entities:
+  - {key: card4, type: account_last4, value: "7302"}
+  - {key: phone, type: phone, value: "9829045511"}
+beats:
+  - id: urgent
+    say: ["मेरा debit card खो गया है, जल्दी block कर दीजिए!", "card चोरी हो गया लगता है, अभी block करो।"]
+  - id: interrupt_menu
+    kind: barge_in
+    offset_s: 1.5
+    say: ["menu मत सुनाइए, सीधे block कीजिए।"]
+    expect: yield
+  - id: card_digits
+    say: ["card के last four digits {card4:hi} हैं।", "सात तीन शून्य दो, {card4:en}।"]
+    expect_entity: [card4]
+  - id: phone_verify
+    say: ["registered mobile {phone:mixed:5:0.6} है।"]
+    expect_entity: [phone]
+  - id: replacement
+    say: ["नया card घर के address पर भेज देना।"]
+  - id: backchannel_policy
+    kind: backchannel
+    offset_s: 3.2
+    say: ["हाँ।", "ठीक है।"]
+    expect: keep_talking
+  - id: thanks
+    say: ["थैंक यू।"]

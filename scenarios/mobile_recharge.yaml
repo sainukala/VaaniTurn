@@ -1,0 +1,29 @@
+id: mobile_recharge
+title: "Recharge a mobile number with a 299 plan"
+domain: "telecom"
+agent_task: "Telecom bot handles recharge requests by voice."
+caller_goal: "Recharge a number that has repeated digits with the 299 rupee plan."
+success:
+  - Agent captures the number 9988776655 exactly, including the repeated digits.
+  - Agent confirms the 299 rupee plan.
+tags: [numbers, repeated-digits]
+persona: {name: Imran Ansari, age: 24, city: Patna, style: rushed, speech_rate: 1.12}
+entities:
+  - {key: phone, type: phone, value: "9988776655"}
+  - {key: amount, type: amount_inr, value: 299}
+beats:
+  - id: opening
+    say: ["recharge करना है।", "भैया रिचार्ज करवाना है, जल्दी।"]
+  - id: which_number
+    say: ["नंबर है {phone:en}।", "{phone:mixed:5:0.5} पर करो।"]
+    expect_entity: [phone]
+  - id: interrupt
+    kind: barge_in
+    offset_s: 2.2
+    say: ["नहीं नहीं, plan दो सौ निन्यानवे वाला।"]
+    expect: yield
+  - id: plan
+    say: ["{amount:hi} वाला plan चाहिए।", "{amount:en} rupees वाला pack लगा दो।"]
+    expect_entity: [amount]
+  - id: end
+    say: ["ठीक है, हो गया?"]

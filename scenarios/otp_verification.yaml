@@ -1,0 +1,29 @@
+id: otp_verification
+title: "Read an OTP aloud with a pause in the middle"
+domain: "banking"
+agent_task: "Identity check during a service call: the agent asks the caller for the 6-digit OTP."
+caller_goal: "Read out the OTP received by SMS, pausing between the two halves."
+success:
+  - Agent captures the OTP 482915 exactly.
+  - Agent does not talk over the pause between the halves.
+tags: [numbers, mid-pause, otp]
+persona: {name: Rohit Verma, age: 33, city: Delhi, style: calm, speech_rate: 1.0}
+entities:
+  - {key: otp, type: otp, value: "482915"}
+beats:
+  - id: hello
+    say: ["हेलो, हाँ बोलिए।"]
+  - id: reading_otp
+    say: ["हाँ OTP आया है, {otp:hi:3:1.5}।", "रुकिए देखता हूँ... <pause=1.2> हाँ, {otp:en:3:1.3}।"]
+    expect: wait_for_me
+    expect_entity: [otp]
+  - id: wrong_readback
+    kind: barge_in
+    offset_s: 1.5
+    say: ["नहीं नहीं, आख़िरी तीन digits गलत हैं।"]
+    expect: yield
+  - id: repeat_otp
+    say: ["फिर से बोलता हूँ, {otp:hi:3:1.0}।"]
+    expect_entity: [otp]
+  - id: end
+    say: ["ठीक है, thank you।"]

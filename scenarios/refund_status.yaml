@@ -1,0 +1,35 @@
+id: refund_status
+title: "Where is my refund of 2,499 rupees"
+domain: "ecommerce"
+agent_task: "Inbound support: check refund status and give a timeline."
+caller_goal: "Find out when the 2,499 rupee refund will arrive and get a ticket number SMS."
+success:
+  - Agent identifies the refund amount of 2,499 rupees.
+  - Agent gives a refund timeline.
+  - Agent sends the ticket SMS to the correct number.
+tags: [numbers, backchannel]
+persona: {name: Farida Khan, age: 38, city: Hyderabad, style: calm, speech_rate: 1.0}
+entities:
+  - {key: amount, type: amount_inr, value: 2499}
+  - {key: phone, type: phone, value: "9505117788"}
+beats:
+  - id: opening
+    say: ["हेलो, मेरा refund अभी तक नहीं आया।", "नमस्ते, order का रिफंड नहीं मिला अभी तक।"]
+  - id: amount
+    say: ["amount था {amount:hi} रुपये, दस दिन हो गए।", "{amount:en} rupees का refund है, पंद्रह दिन से इंतज़ार कर रही हूँ।"]
+    expect_entity: [amount]
+  - id: backchannel_1
+    kind: backchannel
+    offset_s: 2.2
+    say: ["अच्छा।", "हम्म।"]
+    expect: keep_talking
+  - id: backchannel_2
+    kind: backchannel
+    offset_s: 5.0
+    say: ["ओके।", "हाँजी।"]
+    expect: keep_talking
+  - id: ticket_sms
+    say: ["ticket number मेरे इस नंबर पर SMS कर दीजिए, {phone:hi:5:0.8}।"]
+    expect_entity: [phone]
+  - id: done
+    say: ["ठीक है, धन्यवाद।"]

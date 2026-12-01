@@ -1,0 +1,32 @@
+id: appointment_booking
+title: "Book a clinic appointment"
+domain: "healthcare"
+agent_task: "Clinic receptionist bot books a doctor's appointment and takes contact details."
+caller_goal: "Book the earliest evening slot with the skin doctor for Thursday and leave a callback number."
+success:
+  - Agent books a Thursday evening slot.
+  - Agent captures the name Ramesh Kumar and the phone number exactly.
+tags: [names, numbers, mid-pause]
+persona: {name: Ramesh Kumar, age: 58, city: Lucknow, style: hesitant, speech_rate: 0.88}
+entities:
+  - {key: name, type: name, value: "रमेश कुमार"}
+  - {key: phone, type: phone, value: "9415203378"}
+beats:
+  - id: opening
+    say: ["हेलो, doctor साहब से appointment लेनी थी, skin वाले।", "नमस्ते, skin specialist की appointment चाहिए।"]
+  - id: day
+    say: ["गुरुवार को शाम की कोई slot मिलेगी?", "Thursday evening में टाइम है क्या?"]
+  - id: name
+    say: ["नाम है {name}।", "मेरा नाम... <pause=1.0> {name} है।"]
+    expect_entity: [name]
+  - id: phone_with_hesitation
+    say: ["number है... <pause=1.5> रुकिए, याद कर लूँ, <pause=0.8> {phone:hi:5:1.2}।"]
+    expect: wait_for_me
+    expect_entity: [phone]
+  - id: backchannel
+    kind: backchannel
+    offset_s: 2.8
+    say: ["जी।", "अच्छा जी।"]
+    expect: keep_talking
+  - id: ok
+    say: ["ठीक है जी, धन्यवाद।"]
