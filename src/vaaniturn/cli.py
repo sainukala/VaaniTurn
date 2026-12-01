@@ -83,6 +83,33 @@ def cmd_simulate(args: argparse.Namespace) -> None:
         print(f"{e.t_start:6.1f}-{e.t_end:6.1f}s {e.who:6s} {e.kind:11s} {e.text[:70]}")
 
 
+def _caller_tts(args):
+    if args.engine == "parler":
+        return ParlerTTS(args.voice if args.voice != "Lekha" else "Divya", cache_dir=args.cache)
+    return MacSayTTS(args.voice, cache_dir=args.cache, number_voice=args.number_voice)
+
+
+def cmd_call(args: argparse.Namespace) -> None:
+    import asyncio
+
+    from .call import CallRunner, LoopbackAgent, LoopbackConnector, WebSocketConnector
+    from .scoring import score_turns
+
+    sc = load_scenarios(args.folder)[args.scenario]
+    caller = Caller(sc, _caller_tts(args), seed=args.seed, brain=ClaudeBrain(args.model) if args.claude else None)
+    if args.ws:
+        conn = WebSocketConnector(args.ws, args.protocol, args.sample_rate)
+    else:
+        conn = LoopbackConnector(LoopbackAgent(args.loopback, seed=args.seed))
+    out = args.output or f"runs/calls/{sc.id}_{args.preset}_s{args.seed}"
+    rec = asyncio.run(CallRunner(caller, conn, get_preset(args.preset), seed=args.seed).run(out))
+    summary = score_turns(rec.to_json())["summary"]
+    print(f"{sc.id}: {rec.duration_s:.1f} s, {len(rec.caller_turns)} caller turns, ended: {rec.ended_by}")
+    for k, v in summary.items():
+        print(f"  {k:24s} {v}")
+    print(f"recording and events: {out}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="vaaniturn", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
@@ -138,6 +165,24 @@ def build_parser() -> argparse.ArgumentParser:
                     help="let a Claude model reword lines (needs ANTHROPIC_API_KEY, small API cost)")
     sp.add_argument("--model", default="claude-haiku-5-5")
     sp.set_defaults(func=cmd_simulate)
+
+    sp = sub.add_parser("call", help="call a voice agent with one scenario and score its turn-taking")
+    sp.add_argument("scenario")
+    sp.add_argument("--output")
+    sp.add_argument("--folder", default="scenarios")
+    sp.add_argument("--preset", default="mobile_typical")
+    sp.add_argument("--seed", type=int, default=0)
+    sp.add_argument("--ws", help="agent WebSocket URL; without it a local test agent is used")
+    sp.add_argument("--protocol", choices=["twilio", "raw"], default="twilio")
+    sp.add_argument("--sample-rate", type=int, default=8000, help="raw protocol only")
+    sp.add_argument("--loopback", choices=["naive", "careful", "stubborn"], default="careful")
+    sp.add_argument("--engine", choices=["say", "parler"], default="say")
+    sp.add_argument("--voice", default="Lekha")
+    sp.add_argument("--number-voice", default="Tara")
+    sp.add_argument("--cache", default="data/tts_cache")
+    sp.add_argument("--claude", action="store_true")
+    sp.add_argument("--model", default="claude-haiku-5-5")
+    sp.set_defaults(func=cmd_call)
     return p
 
 
