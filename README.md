@@ -254,6 +254,16 @@ How a call is scored:
 
 Its most common failures: not confirming a number (19), slow replies over 3 s (16), stopping on *haanji* (14), reading back a wrong number (8). In the first run it also answered in English most of the time despite its instructions; a stricter prompt fixed that, and this table is from the fixed agent. The judge alone would have passed 70% of calls; with exact entity checks, 10% pass.
 
+
+**First vendor run: Sarvam Voice Agents (Samvaad)**, 10 scenarios on `mobile_typical`, same caller and the standard instructions (`agents/AGENT_INSTRUCTIONS.md`), connected through Sarvam's own SDK (`--samvaad org/workspace/app`). *Preliminary: not published until Sarvam has seen its results and its terms have been checked.*
+
+| Agent (`mobile_typical`) | Task success | Entities right | Cut in on pause | Talked over caller | Stopped on *haanji* | Yielded to barge-in | Reply p50 | Reply p95 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sarvam Voice Agents | 0% | 26% | 80% | 19 times | 0% | 80% | 1.4 s | 1.6 s |
+| Reference (Pipecat + Gemma 3 4B) | 0% | 21% | 20% | 2 times | 100% | 100% | 1.9 s | 4.7 s |
+
+Sarvam is much faster and never stops for *haanji*, but it jumps in during the caller's mid-sentence pauses (often mid-number) and talks over her. Its own speech recognition, read from the transcript its SDK returns, got 11 of 21 of the caller's numbers right on this line. Cost: 14 billed minutes (₹49).
+
 ---
 
 ## Six-week build plan
