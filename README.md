@@ -264,7 +264,7 @@ Its most common failures: not confirming a number (19), slow replies over 3 s (1
 | 2 | **Synthetic caller and scenarios:** Hinglish caller with a female voice; pauses, *haanji* backchannels and barge-ins; 10 scenarios (EMI reminder, KYC, delivery) with ground-truth entities | Done; voice chosen (Divya) |
 | | *Checkpoint: one full call runs end to end against a Pipecat agent* | |
 | 3 | **Connectors and baselines:** WebSocket, Pipecat and LiveKit connectors; a reference agent on open models; a from-scratch VAD baseline next to Silero and Smart Turn | Done; first full Pipecat call scored (the week 2 checkpoint) |
-| 4 | **Scorer and report:** entity accuracy, false cut-offs, backchannel stops, barge-in time, p95 latency; HTML report with audio of every failure; JSON for CI | |
+| 4 | **Scorer and report:** entity accuracy, false cut-offs, backchannel stops, barge-in time, p95 latency; HTML report with audio of every failure; JSON for CI || Done; reference agent baseline: 10% task success, 29% entities right |
 | 5 | **Run the vendors:** about 200 calls each on Sarvam, ElevenLabs, Deepgram, OpenAI Realtime and Gemini Live; degradation curves; about 50 consented human-recorded calls | |
 | | *Checkpoint: each vendor has seen its own results* | |
 | 6 | **Launch:** leaderboard site, docs, 2-minute demo video, first findings post | |
