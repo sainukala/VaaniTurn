@@ -10,7 +10,7 @@ The results feed a public, vendor-neutral leaderboard of how voice agent platfor
 
 ---
 
-**Test your own agent in 15 minutes: [docs/TEST_YOUR_AGENT.md](docs/TEST_YOUR_AGENT.md)**
+**First results, with audio clips: [VaaniTurn First Results](https://claude.ai/artifact/HzA7L9BzWS1qVH93Kwrd4V)** · **Test your own agent in 15 minutes: [docs/TEST_YOUR_AGENT.md](docs/TEST_YOUR_AGENT.md)**
 
 ## Why
 
