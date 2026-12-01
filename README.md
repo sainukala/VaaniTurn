@@ -10,6 +10,8 @@ The results feed a public, vendor-neutral leaderboard of how voice agent platfor
 
 ---
 
+**Test your own agent in 15 minutes: [docs/TEST_YOUR_AGENT.md](docs/TEST_YOUR_AGENT.md)**
+
 ## Why
 
 Voice agents that work well in a demo fail on real Indian calls, and today no open tool measures why:
