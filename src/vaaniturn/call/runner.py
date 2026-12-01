@@ -292,3 +292,5 @@ class CallRunner:
                                     "packet loss applies to caller speech only",
                                     "speakerphone echo of the agent skips the codec"]}
         (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+        for name, data in getattr(self.conn, "artifacts", {}).items():   # e.g. a vendor's own transcript
+            (out / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2))

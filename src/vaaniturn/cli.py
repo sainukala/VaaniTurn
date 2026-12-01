@@ -98,14 +98,7 @@ def cmd_call(args: argparse.Namespace) -> None:
 
     sc = load_scenarios(args.folder)[args.scenario]
     caller = Caller(sc, _caller_tts(args), seed=args.seed, brain=ClaudeBrain(args.model) if args.claude else None)
-    if args.livekit:
-        from .call.livekit_conn import LiveKitConnector
-
-        conn = LiveKitConnector(args.livekit, args.room, args.token, agent_identity=args.agent_identity)
-    elif args.ws:
-        conn = WebSocketConnector(args.ws, args.protocol, args.sample_rate)
-    else:
-        conn = LoopbackConnector(LoopbackAgent(args.loopback, seed=args.seed))
+    conn = _connector(args, args.seed)
     out = args.output or f"runs/calls/{sc.id}_{args.preset}_s{args.seed}"
     rec = asyncio.run(CallRunner(caller, conn, get_preset(args.preset), seed=args.seed).run(out))
     summary = score_turns(rec.to_json())["summary"]
@@ -128,6 +121,10 @@ def _judge(name: str):
 def _connector(args, seed):
     from .call import LoopbackAgent, LoopbackConnector, WebSocketConnector
 
+    if getattr(args, "samvaad", None):
+        from .call.samvaad_conn import SamvaadConnector
+
+        return SamvaadConnector.from_spec(args.samvaad)
     if args.livekit:
         from .call.livekit_conn import LiveKitConnector
 
@@ -251,6 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--ws", help="agent WebSocket URL; without it a local test agent is used")
     sp.add_argument("--protocol", choices=["twilio", "raw"], default="twilio")
     sp.add_argument("--sample-rate", type=int, default=8000, help="raw protocol only")
+    sp.add_argument("--samvaad", help="Sarvam Voice Agents agent as org_id/workspace_id/app_id (billed per minute)")
     sp.add_argument("--livekit", help="LiveKit server URL; the caller joins --room as a participant")
     sp.add_argument("--room", default="vaaniturn")
     sp.add_argument("--token", help="LiveKit token (or set LIVEKIT_API_KEY and LIVEKIT_API_SECRET)")
@@ -283,7 +281,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--judge", default="none")
     sp.add_argument("--manifest", default="voices/divya_manifest.json")
     sp.add_argument("--title", default="VaaniTurn run")
-    for name, kw in (("--ws", {}), ("--livekit", {}), ("--token", {}), ("--agent-identity", {})):
+    for name, kw in (("--ws", {}), ("--livekit", {}), ("--token", {}), ("--agent-identity", {}), ("--samvaad", {})):
         sp.add_argument(name, **kw)
     sp.add_argument("--protocol", choices=["twilio", "raw"], default="twilio")
     sp.add_argument("--sample-rate", type=int, default=8000)
