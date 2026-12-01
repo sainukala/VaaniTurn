@@ -115,7 +115,7 @@ class CallRunner:
         bed = up.noise_bed(self.line, min(self.max_call_s, 300), caller_level, self.seed)
         echo = up.EchoPath(self.line, caller_level, self.seed)
         rec = CallRecord(self.caller.scenario.id, self.seed)
-        agent_vad = EnergyVAD(-45.0, onset_frames=2, hangover_frames=10)
+        agent_vad = EnergyVAD(-36.0, onset_frames=2, hangover_frames=10)  # agent audio is clean TTS; some platforms add a -45 dBFS noise floor
 
         playout = np.zeros(0, np.float32)
         marks: list[tuple[int, str]] = []        # (sample index in playout, mark name)
