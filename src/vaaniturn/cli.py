@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import json
 import sys
 
@@ -114,6 +115,77 @@ def cmd_call(args: argparse.Namespace) -> None:
     print(f"recording and events: {out}")
 
 
+def _judge(name: str):
+    from .scoring.judge import ClaudeJudge, OllamaJudge
+
+    if name == "none":
+        return None
+    if name.startswith("claude"):
+        return ClaudeJudge(name.split(":", 1)[1]) if ":" in name else ClaudeJudge()
+    return OllamaJudge(name.split(":", 1)[1]) if ":" in name else OllamaJudge()
+
+
+def _connector(args, seed):
+    from .call import LoopbackAgent, LoopbackConnector, WebSocketConnector
+
+    if args.livekit:
+        from .call.livekit_conn import LiveKitConnector
+
+        return LiveKitConnector(args.livekit, args.room, args.token, agent_identity=args.agent_identity)
+    if args.ws:
+        return WebSocketConnector(args.ws, args.protocol, args.sample_rate)
+    return LoopbackConnector(LoopbackAgent(args.loopback, seed=seed))
+
+
+def cmd_score(args: argparse.Namespace) -> None:
+    from .report import call_report, run_report
+    from .scoring.call_score import score_call
+
+    root = Path(args.path)
+    dirs = [root] if (root / "events.json").exists() else sorted(p.parent for p in root.rglob("events.json"))
+    judge = _judge(args.judge)
+    for d in dirs:
+        s = score_call(d, args.folder, judge=judge, manifest=args.manifest)
+        call_report(d)
+        print(f"{d}: {len(s['failures'])} failures")
+    if len(dirs) > 1 or args.index:
+        print(f"summary: {run_report(root, args.title)}")
+
+
+def cmd_bench(args: argparse.Namespace) -> None:
+    import asyncio
+
+    from .call import CallRunner
+    from .caller.tts import VerifiedTTS
+    from .report import call_report, run_report
+    from .scoring.call_score import score_call
+
+    scenarios = load_scenarios(args.folder)
+    ids = args.scenario or list(scenarios)
+    tts = _caller_tts(args)
+    if args.manifest and Path(args.manifest).exists():
+        tts = VerifiedTTS(tts, args.manifest)
+    out = Path(args.output)
+    done = []
+    for preset in args.preset or ["clean_8k", "mobile_typical"]:
+        for sid in ids:
+            for seed in range(args.seeds):
+                d = out / preset / f"{sid}_s{seed}"
+                if (d / "events.json").exists() and not args.rerun:
+                    done.append(d)
+                    continue
+                caller = Caller(scenarios[sid], tts, seed=seed)
+                rec = asyncio.run(CallRunner(caller, _connector(args, seed), get_preset(preset), seed=seed).run(d))
+                print(f"called {preset}/{sid}/s{seed}: {rec.duration_s:.0f} s, {rec.ended_by}", flush=True)
+                done.append(d)
+    # score after all calls, so transcription load never competes with a live agent on the same machine
+    judge = _judge(args.judge)
+    for d in done:
+        score_call(d, args.folder, judge=judge, manifest=args.manifest)
+        call_report(d)
+    print(f"report: {run_report(out, args.title)}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="vaaniturn", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
@@ -191,6 +263,37 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--claude", action="store_true")
     sp.add_argument("--model", default="claude-haiku-5-5")
     sp.set_defaults(func=cmd_call)
+
+    sp = sub.add_parser("score", help="score recorded call(s) and write HTML reports")
+    sp.add_argument("path", help="one call folder, or a folder of calls")
+    sp.add_argument("--folder", default="scenarios")
+    sp.add_argument("--judge", default="none", help="none | ollama[:model] | claude[:model] (task success)")
+    sp.add_argument("--manifest", default="voices/divya_manifest.json")
+    sp.add_argument("--index", action="store_true")
+    sp.add_argument("--title", default="VaaniTurn run")
+    sp.set_defaults(func=cmd_score)
+
+    sp = sub.add_parser("bench", help="call an agent with many scenarios x phone lines x seeds, then score and report")
+    sp.add_argument("output")
+    sp.add_argument("--scenario", action="append")
+    sp.add_argument("--preset", action="append", default=None)
+    sp.add_argument("--seeds", type=int, default=1)
+    sp.add_argument("--rerun", action="store_true", help="call again even if a recording exists")
+    sp.add_argument("--folder", default="scenarios")
+    sp.add_argument("--judge", default="none")
+    sp.add_argument("--manifest", default="voices/divya_manifest.json")
+    sp.add_argument("--title", default="VaaniTurn run")
+    for name, kw in (("--ws", {}), ("--livekit", {}), ("--token", {}), ("--agent-identity", {})):
+        sp.add_argument(name, **kw)
+    sp.add_argument("--protocol", choices=["twilio", "raw"], default="twilio")
+    sp.add_argument("--sample-rate", type=int, default=8000)
+    sp.add_argument("--room", default="vaaniturn")
+    sp.add_argument("--loopback", choices=["naive", "careful", "stubborn"], default="careful")
+    sp.add_argument("--engine", choices=["say", "parler"], default="say")
+    sp.add_argument("--voice", default="Lekha")
+    sp.add_argument("--number-voice", default="Tara")
+    sp.add_argument("--cache", default="data/tts_cache")
+    sp.set_defaults(func=cmd_bench)
     return p
 
 

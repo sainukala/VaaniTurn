@@ -99,3 +99,29 @@ def judge(typ: str, truth: str, heard: str) -> bool:
     return truth.replace(" ", "") in heard.replace(" ", "")
 
 
+
+
+DIGIT_LENGTH = {"pincode": 6, "phone": 10, "otp": 6, "account_last4": 4}
+
+
+def readback(typ: str, truth: str, text: str) -> str:
+    """How an agent's reply treats an entity: "correct", "wrong" (it read back a different value) or "absent".
+
+    Digits: the truth appearing anywhere in the reply's digit string is correct; otherwise any run of
+    at least that many digits counts as a wrong read-back. Amounts: the exact amount is correct; another
+    amount within a factor of two of it is a wrong read-back (e.g. 15,000 for 15,300).
+    """
+    if typ in DIGIT_LENGTH:
+        digits = digit_string(text)
+        if truth in digits:
+            return "correct"
+        return "wrong" if len(digits) >= max(3, len(truth) - 1) else "absent"
+    if typ == "amount_inr":
+        nums = numbers_in(text)
+        value = int(truth)
+        if value in nums:
+            return "correct"
+        return "wrong" if any(value / 2 <= n <= value * 2 and n != value for n in nums) else "absent"
+    if typ == "name":
+        return "correct" if truth.replace(" ", "") in text.replace(" ", "") else "absent"
+    return "absent"

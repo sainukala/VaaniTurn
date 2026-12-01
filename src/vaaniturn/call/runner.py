@@ -209,7 +209,7 @@ class CallRunner:
                                 respond_at = t
                             elif agent_spoke_since_turn and not agent_on and quiet_for >= self.turn_gap_s:
                                 respond_at = t + prepared[ex_idx][0].turn.start_s
-                            elif not first and t - caller_turn_end >= self.reply_timeout_s and not agent_on:
+                            elif not first and not agent_spoke_since_turn and t - caller_turn_end >= self.reply_timeout_s:
                                 respond_at = t
                                 rec.skipped.append({"beat": prepared[ex_idx][0].turn.beat_id, "at": round(t, 3),
                                                     "why": "agent did not reply; caller carried on"})
