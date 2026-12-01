@@ -65,6 +65,14 @@ A quick reference of the technical terms used in this project, explained with ev
 | **Degradation curve** | A chart of how a metric worsens as the line gets worse. | WER at 30, 20, 10, 5, 0 dB SNR. |
 | **Preset** | A named set of phone-line settings imitating one kind of call. | `street_traffic`, `speakerphone_home`. |
 | **Seed** | A number that fixes all the randomness, so a test can be repeated exactly. | |
+| **Endpointing / end-of-turn detection** | Deciding the caller has finished speaking, so the agent can reply. Too eager = cutting people off; too slow = awkward silences. | |
+| **Silero VAD** | A small open-source neural network that detects speech in audio, used by most voice-agent frameworks. | |
+| **Smart Turn** | An open-source model (from the Pipecat team) that listens to how an utterance ends and judges whether it sounds finished. | |
+| **Pipecat / LiveKit** | Popular open-source frameworks for building voice agents. VaaniTurn connects to agents built with either. | |
+| **Twilio Media Streams** | The format the Twilio phone service uses to stream a call's audio to an app over WebSocket. Most voice agents accept it, so VaaniTurn uses it to stand in for a real phone call. | |
+| **`clear` message** | What an agent sends to the phone line to drop the speech it already queued, i.e. it stopped talking because it was interrupted. | |
+| **Self-interruption** | The agent hears its own voice echoing back from the caller's speakerphone and stops, thinking the caller spoke. | |
+| **Reference agent** | VaaniTurn's own open-source voice agent, the fixed point every vendor is compared against. | |
 | **Leaderboard** | A public table ranking vendors on the same tests. | |
 | **Calibrate** | ARTPARK's open-source framework for evaluating voice agents. VaaniTurn reads and writes its dataset format. | |
 | **FLEURS** | Google's free multilingual read-speech dataset, used here for the Hindi WER check. | |

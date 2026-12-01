@@ -10,12 +10,16 @@ dependencies = [
     "scipy>=1.11",
     "soundfile>=0.12",
     "pyyaml>=6.0",
+    "websockets>=13",
 ]
 
 [project.optional-dependencies]
 # Local, free ASR used to measure how much each phone-line condition hurts recognition.
 wer = ["faster-whisper>=1.0", "jiwer>=3.0", "datasets>=2.18"]
 dev = ["pytest>=8"]
+livekit = ["livekit>=1.0", "livekit-api>=1.0"]
+# Reference agent and the Silero / Smart Turn baselines (install in a separate venv, see README).
+agent = ["pipecat-ai[websocket,silero,mlx-whisper,ollama,kokoro,local-smart-turn]==1.17.0", "faster-whisper>=1.0", "fastapi", "uvicorn"]
 # Open-source Hindi caller voice (large download: PyTorch + ~3.8 GB model).
 parler = ["torch>=2.2", "parler-tts==0.2.3"]
 

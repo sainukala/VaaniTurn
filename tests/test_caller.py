@@ -123,3 +123,26 @@ def test_number_segments_are_tagged_and_markers_never_leak():
     assert all("⦇" not in s.text and "⦈" not in s.text for s in segs)
     assert [s.hint for s in segs if s.kind == "speech"] == ["", "digits", "digits", "digits", "", "amount"]
     assert [s.kind for s in segs].count("pause") == 2
+
+
+def test_verify_retries_failed_takes_and_records_them(tmp_path):
+    from vaaniturn.caller.verify import verify
+
+    class FakeVerifier:
+        """Hears the right digits only from the second take onward."""
+        def __init__(self):
+            self.calls = 0
+        def heard(self, x, sr):
+            self.calls += 1
+            return "पाँच छह शून्य शून्य तीन चार" if self.calls % 2 == 0 else "कुछ और"
+
+    one = tmp_path / "sc"
+    one.mkdir()
+    (one / "a.yaml").write_text(
+        "id: a\ntitle: t\ndomain: d\nagent_task: x\ncaller_goal: g\nsuccess: [s]\n"
+        "entities: [{key: pin, type: pincode, value: '560034'}]\n"
+        "beats:\n  - {id: hi, say: 'हेलो'}\n  - {id: pin, say: 'पिनकोड {pin:hi}'}\n", encoding="utf-8")
+    data = verify(tmp_path / "m.json", SilentTTS(), str(one), seeds=1, max_takes=3, verifier=FakeVerifier())
+    rep = data["report"]["silent-test"]["a/pin/s0"]
+    assert rep["ok"] and rep["takes_tried"] == 2
+    assert data["takes"]["silent-test"]["पाँच छह शून्य शून्य तीन चार"] == 1

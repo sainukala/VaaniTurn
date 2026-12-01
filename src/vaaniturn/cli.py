@@ -97,7 +97,11 @@ def cmd_call(args: argparse.Namespace) -> None:
 
     sc = load_scenarios(args.folder)[args.scenario]
     caller = Caller(sc, _caller_tts(args), seed=args.seed, brain=ClaudeBrain(args.model) if args.claude else None)
-    if args.ws:
+    if args.livekit:
+        from .call.livekit_conn import LiveKitConnector
+
+        conn = LiveKitConnector(args.livekit, args.room, args.token, agent_identity=args.agent_identity)
+    elif args.ws:
         conn = WebSocketConnector(args.ws, args.protocol, args.sample_rate)
     else:
         conn = LoopbackConnector(LoopbackAgent(args.loopback, seed=args.seed))
@@ -175,6 +179,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--ws", help="agent WebSocket URL; without it a local test agent is used")
     sp.add_argument("--protocol", choices=["twilio", "raw"], default="twilio")
     sp.add_argument("--sample-rate", type=int, default=8000, help="raw protocol only")
+    sp.add_argument("--livekit", help="LiveKit server URL; the caller joins --room as a participant")
+    sp.add_argument("--room", default="vaaniturn")
+    sp.add_argument("--token", help="LiveKit token (or set LIVEKIT_API_KEY and LIVEKIT_API_SECRET)")
+    sp.add_argument("--agent-identity", help="only listen to this LiveKit participant")
     sp.add_argument("--loopback", choices=["naive", "careful", "stubborn"], default="careful")
     sp.add_argument("--engine", choices=["say", "parler"], default="say")
     sp.add_argument("--voice", default="Lekha")

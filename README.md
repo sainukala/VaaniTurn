@@ -6,7 +6,7 @@ VaaniTurn phones your voice agent as a realistic Hindi-English caller, over a ph
 
 The results feed a public, vendor-neutral leaderboard of how voice agent platforms hold up on Indian calls.
 
-> **Status: week 2 of 6.** The phone-line simulator and the synthetic caller with 10 scenarios work today. Connectors, scorer and leaderboard are being built (see the plan below). Launch scope is **Hindi-English only**; other Indian languages are open to contributors after launch.
+> **Status: week 3 of 6.** The phone-line simulator, the synthetic caller with 10 scenarios, live calls to agents over WebSocket (Twilio format) and LiveKit, an open-source reference agent and a turn-detection benchmark work today. The full scorer, report and leaderboard are being built (see the plan below). Launch scope is **Hindi-English only**; other Indian languages are open to contributors after launch.
 
 ---
 
@@ -27,7 +27,7 @@ A test run flows through five parts, each usable on its own:
 1. **Scenarios** *(10 available now)*. YAML files describing a caller's goal, persona and script beats (a loan EMI reminder, a KYC address update, a delivery query), with ground-truth entities: phone number, amount, pincode, name.
 2. **Synthetic caller** *(available now)*. Speaks each scenario in Hinglish with a female voice, with real mid-sentence pauses, *haanji* backchannels and deliberate barge-ins. See below.
 3. **Phone-line simulator** *(available now)*. Turns clean speech into what a voice agent actually receives on an Indian call. See below.
-4. **Connectors.** Talk to the agent over WebSocket, Pipecat, LiveKit or SIP, so every vendor is tested the same way.
+4. **Connectors** *(available now)*. Talk to the agent live over WebSocket (Twilio Media Streams or raw PCM) or LiveKit, so every vendor is tested the same way. SIP is planned.
 5. **Scorer and report.** Per-call and aggregate metrics, an HTML report with an audio clip of every failure, and JSON for CI.
 
 | Metric | What it catches |
@@ -160,6 +160,69 @@ Some misses are Whisper's, not the voice's (it writes "four eight two" as "4A2")
 
 A caller that a good listener can't understand would make the benchmark blame the agent, so published runs will only use a voice that passes this check, and the scorer will report entities the caller voice itself garbled separately.
 
+## Calling a voice agent
+
+```bash
+# a local test agent, no network: try it in seconds
+vaaniturn call emi_reminder --loopback naive --preset street_traffic
+
+# any agent that accepts Twilio Media Streams over WebSocket (Pipecat, most voice platforms)
+vaaniturn call emi_reminder --ws wss://your-agent.example.com/ws --preset mobile_typical
+
+# a LiveKit agent: the caller joins the room as a participant
+LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=... vaaniturn call emi_reminder --livekit wss://your-project.livekit.cloud --room test
+```
+
+VaaniTurn stands in for the phone network. It streams the caller to the agent in 20 ms frames, in real time, over the chosen phone line: the caller's speech is degraded, background noise keeps going between sentences, and on speakerphone presets the agent's own voice leaks back. The caller follows the conversation like a person: it waits for the agent's greeting, answers when the agent has finished plus a reaction time, says *haanji* or barges in while the agent talks, and carries on if the agent goes quiet.
+
+Each call writes `call.wav` (stereo: left what the agent heard, right what it said), `events.json` (every turn, pause, entity, agent speech segment and `clear`, timed to 20 ms) and `meta.json`, and prints turn-taking scores:
+
+| Score | Meaning |
+| :--- | :--- |
+| `false_cutoff_rate` | Share of pause turns where the agent started talking inside the caller's mid-sentence pause |
+| `backchannel_stop_rate` | Share of *haanji* / *ok* where the agent stopped talking |
+| `barge_in_success_rate`, `barge_in_yield_p50_s` | Did it stop for a real interruption, and how fast |
+| `latency_p50_s`, `latency_p95_s` | Caller finishes to agent starts |
+| `self_interruptions` | Agent cut itself off with no caller speech nearby (usually its own echo) |
+
+Agents that send Twilio's `clear` when interrupted are judged by it, so finishing a sentence is never mistaken for stopping. For connections without `clear` (raw, LiveKit), stopping is judged from the agent's audio and marked approximate.
+
+**Test agents.** `--loopback naive|careful|stubborn` are built-in agents with known habits, used to check that the scores catch what they should. With the EMI scenario on a clean line: *naive* cuts in on every pause (`false_cutoff_rate` 1.0), *careful* passes everything, *stubborn* never yields (`barge_in_success_rate` 0). On `speakerphone_home`, even *careful* interrupts itself as it hears its own echo. `python -m vaaniturn.call.testserver` serves one over a real WebSocket.
+
+### Reference agent (open models, runs on a laptop)
+
+`agents/pipecat_reference/bot.py` is a complete Pipecat voice agent with no paid APIs: Silero VAD and Smart Turn v3 for turn-taking, Whisper large-v3-turbo on Apple MLX for Hindi speech recognition, Gemma 3 4B through Ollama, and Kokoro's Hindi female voice. It is the baseline vendors are compared against, and an example of pointing any Pipecat bot at VaaniTurn.
+
+```bash
+uv venv -p 3.11 .venv-agent && uv pip install -p .venv-agent -e '.[agent]'
+ollama pull gemma3:4b
+.venv-agent/bin/python agents/pipecat_reference/bot.py --port 8765
+vaaniturn call emi_reminder --ws ws://127.0.0.1:8765/ws --preset clean_8k
+```
+
+First result (EMI reminder, clean line): no false cut-offs, barge-in yield 0.4 s, response latency 2.0 s p50 and 4.1 s p95, and it **stopped talking on every *haanji*** (backchannel stop rate 1.0), which is Pipecat's default: any detected speech interrupts the bot. On a 16 GB Mac, gpt-oss:20b is too large to run beside Whisper (speech recognition slows to ~20 s per sentence); Gemma 3 4B fits.
+
+### Turn detection on Indian phone audio
+
+`python -m vaaniturn.vad.bench` (in `.venv-agent`) plays every caller turn of the 10 scenarios (2 seeds, 100 turns) through four phone lines to three end-of-turn detectors, each fed 20 ms at a time: an energy VAD written from scratch, Silero VAD, and Silero + Smart Turn v3. The energy and Silero detectors end the turn after 0.8 s of silence; Smart Turn is asked after 0.2 s of silence whether the utterance sounds finished, with a 3 s fallback.
+
+| Line | Detector | Cut in during a mid-sentence pause | End-of-turn delay p50 | Waited for 3 s fallback | False start in noise |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| clean_8k | Energy (from scratch) | 100% | 0.73 s | 0% | 0% |
+| clean_8k | Silero VAD | 77% | 0.84 s | 0% | 0% |
+| clean_8k | Silero + Smart Turn v3 | 86% | 0.26 s | 28% | 0% |
+| mobile_typical | Energy (from scratch) | 100% | 0.68 s | 0% | 5% |
+| mobile_typical | Silero VAD | 68% | 0.93 s | 0% | 0% |
+| mobile_typical | Silero + Smart Turn v3 | 91% | 0.35 s | 11% | 0% |
+| street_traffic | Energy (from scratch) | 82% | 0.73 s | 5% | 40% |
+| street_traffic | Silero VAD | 73% | 0.85 s | 0% | 0% |
+| street_traffic | Silero + Smart Turn v3 | 77% | 0.27 s | 21% | 0% |
+| weak_signal_2g | Energy (from scratch) | 100% | 0.69 s | 0% | 1% |
+| weak_signal_2g | Silero VAD | 73% | 0.91 s | 0% | 0% |
+| weak_signal_2g | Silero + Smart Turn v3 | 91% | 0.33 s | 7% | 0% |
+
+What it shows: a Hindi caller's hesitation (*"पिनकोड है... एक second..."*, 1 to 1.6 s) beats every silence-based detector, and Smart Turn, which ends real turns fastest, still judges most of these hesitations as finished, while sometimes judging finished turns as unfinished. The from-scratch energy VAD false-starts on 40% of street-noise lead-ins; the neural detectors don't. Caveat: the caller here is synthetic (Lekha with Tara for digits); week 5 repeats this on consented human recordings.
+
 ---
 
 ## Six-week build plan
@@ -167,9 +230,9 @@ A caller that a good listener can't understand would make the benchmark blame th
 | Week | Deliverable | Status |
 | :--- | :--- | :--- |
 | 1 | **Phone-line simulator:** 8 kHz, G.711 and AMR-NB codecs, packet loss, background noise, speakerphone echo. Checked by ear and by the WER drop on public Hindi audio | Done: WER rises from 31% (clean) to 52% (typical mobile) and 93% (worst case) |
-| 2 | **Synthetic caller and scenarios:** Hinglish caller with a female voice; pauses, *haanji* backchannels and barge-ins; 10 scenarios (EMI reminder, KYC, delivery) with ground-truth entities | Done; voice chosen (Divya). Pipecat end-to-end checkpoint moves to week 3 with the connectors |
+| 2 | **Synthetic caller and scenarios:** Hinglish caller with a female voice; pauses, *haanji* backchannels and barge-ins; 10 scenarios (EMI reminder, KYC, delivery) with ground-truth entities | Done; voice chosen (Divya) |
 | | *Checkpoint: one full call runs end to end against a Pipecat agent* | |
-| 3 | **Connectors and baselines:** WebSocket, Pipecat and LiveKit connectors; a reference agent on open models; a from-scratch VAD baseline next to Silero and Smart Turn | |
+| 3 | **Connectors and baselines:** WebSocket, Pipecat and LiveKit connectors; a reference agent on open models; a from-scratch VAD baseline next to Silero and Smart Turn | Done; first full Pipecat call scored (the week 2 checkpoint) |
 | 4 | **Scorer and report:** entity accuracy, false cut-offs, backchannel stops, barge-in time, p95 latency; HTML report with audio of every failure; JSON for CI | |
 | 5 | **Run the vendors:** about 200 calls each on Sarvam, ElevenLabs, Deepgram, OpenAI Realtime and Gemini Live; degradation curves; about 50 consented human-recorded calls | |
 | | *Checkpoint: each vendor has seen its own results* | |
@@ -187,6 +250,15 @@ VaaniTurn/
 │   ├── audio.py             # load/save, resampling, speech-active level, alignment
 │   ├── dataset.py           # Calibrate-layout datasets, degrade-dataset, sweep
 │   ├── cli.py               # `vaaniturn` command
+│   ├── call/                # week 3: live calls
+│   │   ├── runner.py        # streams the caller, follows the agent, records events
+│   │   ├── connectors.py    # loopback and WebSocket (Twilio / raw)
+│   │   ├── livekit_conn.py  # LiveKit participant
+│   │   ├── uplink.py        # noise bed and live speakerphone echo
+│   │   ├── loopback.py      # test agents with known habits
+│   │   └── testserver.py    # a test agent over a real WebSocket
+│   ├── scoring/             # turn-taking scores; entity matching (week 4 adds the rest)
+│   ├── vad/                 # end-of-turn detectors and their benchmark
 │   ├── caller/              # week 2: the synthetic caller
 │   │   ├── scenario.py      # scenario format, validation, line markup
 │   │   ├── numbers.py       # Hindi and English number words, digit styles
@@ -199,12 +271,13 @@ VaaniTurn/
 │       ├── acoustics.py     # noise generators, SNR mixing, speakerphone echo
 │       ├── codecs.py        # G.711, AMR-NB, G.723.1, Opus, iLBC, G.726
 │       └── network.py       # telephone band, packet loss, jitter, concealment
+├── agents/pipecat_reference/  # open-model reference agent
 ├── scenarios/               # 10 Hinglish test calls with ground-truth entities
 ├── scripts/                 # demo clips, listening reel, spectrograms, FLEURS + WER check, caller intelligibility
 └── tests/
 ```
 
-Coming next: `connectors/` (week 3), `scoring/` and `report/` (week 4), `leaderboard/` (week 6).
+Coming next: the full scorer and HTML `report/` (week 4), `leaderboard/` (week 6).
 
 ## Relationship to Calibrate
 
