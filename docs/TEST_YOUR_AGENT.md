@@ -8,7 +8,7 @@ on one phone line, and gives you an HTML report with an audio clip of every fail
 ## 1. Install (macOS or Linux, Python 3.11+)
 
 ```bash
-git clone https://github.com/<owner>/VaaniTurn.git && cd VaaniTurn
+git clone https://github.com/sainukala/VaaniTurn.git && cd VaaniTurn
 uv venv && uv pip install -e '.[dev,wer]'      # or: python -m venv .venv && pip install -e '.[dev,wer]'
 brew install ffmpeg opencore-amr                 # Linux: apt install ffmpeg libopencore-amrnb0
 vaaniturn presets                                # should say "real AMR-NB" and "ffmpeg: found"
