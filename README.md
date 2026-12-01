@@ -266,7 +266,7 @@ Same 10 scenarios, Divya caller (open-source voice), clean 8 kHz line:
 | Agent | Task success | Numbers right | Cut in on pause | Talked over caller | Stopped on *haanji* | Barge-in: stopped in time | Barge-in yield (median) | Reply p50 / p95 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Sarvam Voice Agents | 0 / 10 | 16% | 100% | 26 times | **0%** | 0 / 5 | 5.7 s | **1.0 s** / 4.3 s |
-| Reference (Pipecat + Gemma 3 4B) | 1 / 10 | 16% | 60% | 8 times | 100% | **5 / 5** | **0.4 s** | 1.2 s / 2.2 s |
+| Reference (Pipecat + Gemma 3 4B) | 1 / 10 | 16% | 60% | 7 times | 100% | **5 / 5** | **0.4 s** | 1.2 s / 2.2 s |
 
 With the Mac caller voice on a typical mobile line, Sarvam yielded to 4 of 5 barge-ins (median 0.8 s), cut in on 80% of pauses and got 26% of numbers right; its own speech recognition (from the transcript its SDK returns) heard 11 of 21 of the caller's numbers correctly, and 7 of 21 with Divya. Results moving this much with the caller's voice is itself a finding: published comparisons need several voices and human recordings, which is what week 5 adds next. Total Sarvam cost so far: about ₹105 (30 billed minutes).
 
