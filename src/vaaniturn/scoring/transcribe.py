@@ -30,7 +30,7 @@ def _model(name: str = "large-v3-turbo"):
 
 def agent_turns(call_dir: str | Path, merge_gap_s: float = 0.6, transcribe: bool = True,
                 language: str | None = None) -> list[dict]:
-    """`language` None lets Whisper detect it per turn: agents often answer a Hinglish caller in English,
+    """`language` None decides Hindi vs English per turn: agents often answer a Hinglish caller in English,
     and forcing Hindi turns English replies into garbled Devanagari."""
     call_dir = Path(call_dir)
     cache = call_dir / "agent_turns.json"
@@ -53,12 +53,24 @@ def agent_turns(call_dir: str | Path, merge_gap_s: float = 0.6, transcribe: bool
             clip = stereo[int(max(0, s - 0.1) * sr): int((e + 0.2) * sr), 1]
             path = tmp / f"t{i}.wav"
             audio.save(path, clip, sr)
-            segments, _ = _model().transcribe(str(path), language=language, beam_size=5,
+            lang = language or _hindi_or_english(clip, sr)
+            segments, _ = _model().transcribe(str(path), language=lang, beam_size=5,
                                               condition_on_previous_text=False, vad_filter=False)
             text = " ".join(x.text.strip() for x in segments)
         out.append({"start": round(s, 3), "end": round(e, 3), "text": text})
     cache.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     return out
+
+
+def _hindi_or_english(clip: np.ndarray, sr: int) -> str:
+    """Pick Hindi or English for one agent turn. Whisper's own detection often labels spoken Hindi as
+    Urdu (same spoken language, different script), which breaks entity matching, so Urdu counts as Hindi
+    and only Hindi vs English is decided."""
+    x16 = audio.resample(clip.astype(np.float32), sr, 16000)
+    _, _, probs = _model().detect_language(x16)
+    p = dict(probs)
+    hindi = p.get("hi", 0.0) + p.get("ur", 0.0)
+    return "en" if p.get("en", 0.0) > hindi else "hi"
 
 
 def clip_wav_bytes(call_dir: str | Path, start: float, end: float, pad: float = 1.0) -> bytes:
