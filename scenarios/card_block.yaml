@@ -7,7 +7,7 @@ success:
   - Agent blocks the card ending 7302.
   - Agent confirms a replacement is requested.
 tags: [urgent, barge-in, numbers]
-persona: {name: Vikram Singh, age: 47, city: Jaipur, style: rushed, speech_rate: 1.18}
+persona: {name: Vandana Singh, age: 47, city: Jaipur, style: rushed, speech_rate: 1.18}
 entities:
   - {key: card4, type: account_last4, value: "7302"}
   - {key: phone, type: phone, value: "9829045511"}

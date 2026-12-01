@@ -19,10 +19,27 @@ from vaaniturn.caller import Caller, MacSayTTS, ParlerTTS, load_scenarios
 from vaaniturn.caller.numbers import EN_0_19, EN_DIGITS, EN_TENS, HI_0_99
 from vaaniturn.phoneline import get_preset
 
-HI_VALUE = {w.replace("़", ""): i for i, w in enumerate(HI_0_99)}
+HI_VALUE = {w.replace("़", ""): i for i, w in enumerate(HI_0_99)} | {"पांच": 5, "छे": 6, "छः": 6, "साथ": 7, "बारे": 12}
 EN_VALUE = {w: i for i, w in enumerate(EN_0_19)} | {w: 10 * i for i, w in enumerate(EN_TENS) if w != "_"}
-SCALE = {"सौ": 100, "हज़ार": 1000, "हजार": 1000, "लाख": 100000, "hundred": 100, "thousand": 1000, "lakh": 100000}
+SCALE = {"सौ": 100, "सो": 100, "हज़ार": 1000, "हजार": 1000, "लाख": 100000, "hundred": 100, "thousand": 1000, "lakh": 100000}
 DIGIT_WORD = {w.replace("़", ""): str(i) for i, w in enumerate(HI_0_99[:10])} | {w: str(i) for i, w in enumerate(EN_DIGITS)}
+# How Whisper actually spells spoken digits: Hindi spelling variants, and English digit words
+# written in Devanagari ("टू", "फाइव"). Nukta is stripped before lookup.
+DIGIT_VARIANTS = {
+    "0": "शून्य शुन्य शून्या शूनिय शूनय शोन्य सुन्य जीरो जिरो जेरो जरो",
+    "1": "इक वन",
+    "2": "दू टू ट्रो टु",
+    "3": "तीम थ्री त्री",
+    "4": "फोर फॉर",
+    "5": "पांच पाच फाइव फाईव फव",
+    "6": "छः छे छै सिक्स",
+    "7": "साथ सेवन सेवेन सिवन",
+    "8": "आट आथ आत एट",
+    "9": "नो नाइन नाईन",
+}
+for _d, _words in DIGIT_VARIANTS.items():
+    DIGIT_WORD.update({w: _d for w in _words.split()})
+REPEAT = {"double": 2, "डबल": 2, "दबल": 2, "दूबल": 2, "triple": 3, "ट्रिपल": 3}
 DEVANAGARI_DIGITS = {ord("०") + i: str(i) for i in range(10)}
 
 
@@ -40,8 +57,9 @@ def digit_string(text: str) -> str:
         t = toks[i]
         if t.isdigit():
             out.append(t)
-        elif t in ("double", "triple") and i + 1 < len(toks) and toks[i + 1] in DIGIT_WORD:
-            out.append(DIGIT_WORD[toks[i + 1]] * (2 if t == "double" else 3))
+        elif t in REPEAT and i + 1 < len(toks) and (toks[i + 1] in DIGIT_WORD or toks[i + 1].isdigit()):
+            nxt = toks[i + 1]
+            out.append((nxt if nxt.isdigit() else DIGIT_WORD[nxt]) * REPEAT[t])
             i += 1
         elif t in DIGIT_WORD:
             out.append(DIGIT_WORD[t])
@@ -85,8 +103,11 @@ def main() -> None:
     p.add_argument("--engine", choices=["say", "parler"], default="say")
     p.add_argument("--model", default="large-v3-turbo")
     p.add_argument("--scenarios", default="scenarios")
+    p.add_argument("--rescore", action="store_true", help="re-score an existing intelligibility.csv without re-running")
     args = p.parse_args()
     args.preset = args.preset or ["clean_8k"]
+    if args.rescore:
+        return rescore(Path(args.output) / "intelligibility.csv")
 
     from faster_whisper import WhisperModel
 
@@ -111,12 +132,7 @@ def main() -> None:
                         heard = " ".join(s.text.strip() for s in segs)
                         for key, value in turn.entities.items():
                             ent = sc.entities[key]
-                            if ent.type in {"pincode", "phone", "otp", "account_last4"}:
-                                ok = value in digit_string(heard)
-                            elif ent.type == "amount_inr":
-                                ok = int(value) in numbers_in(heard)
-                            else:
-                                ok = ent.value.replace(" ", "") in heard.replace(" ", "")
+                            ok = judge(ent.type, value, heard)
                             rows.append({"preset": preset, "scenario": sc.id, "beat": turn.beat_id, "seed": seed,
                                          "entity": key, "type": ent.type, "truth": value, "ok": int(ok), "heard": heard})
                             print(f"{'OK ' if ok else 'BAD'} {preset:14s} {sc.id:20s} {key:8s} {value:12s} <- {heard[:90]}", flush=True)
@@ -130,6 +146,36 @@ def main() -> None:
         for typ in sorted({r["type"] for r in rows}):
             sel = [r for r in rows if r["preset"] == preset and r["type"] == typ]
             print(f"{preset:14s} {typ:14s} {sum(r['ok'] for r in sel)}/{len(sel)}")
+
+
+def judge(typ: str, truth: str, heard: str) -> bool:
+    if typ in {"pincode", "phone", "otp", "account_last4"}:
+        return truth in digit_string(heard)
+    if typ == "amount_inr":
+        return int(truth) in numbers_in(heard)
+    return truth.replace(" ", "") in heard.replace(" ", "")
+
+
+def rescore(path: Path) -> None:
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
+        r["ok"] = int(judge(r["type"], r["truth"], r["heard"]))
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    summarize(rows)
+
+
+def summarize(rows: list[dict]) -> None:
+    digit_types = {"pincode", "phone", "otp", "account_last4"}
+    for preset in dict.fromkeys(r["preset"] for r in rows):
+        sel = [r for r in rows if r["preset"] == preset]
+        d = [int(r["ok"]) for r in sel if r["type"] in digit_types]
+        a = [int(r["ok"]) for r in sel if r["type"] == "amount_inr"]
+        n = [int(r["ok"]) for r in sel if r["type"] == "name"]
+        print(f"{preset:14s} digits {sum(d)}/{len(d)}  amounts {sum(a)}/{len(a)}  names {sum(n)}/{len(n)}")
 
 
 if __name__ == "__main__":

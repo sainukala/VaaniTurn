@@ -86,8 +86,13 @@ class ParlerTTS:
     MODEL = "ai4bharat/indic-parler-tts"
 
     def __init__(self, speaker: str = "Divya", description: str | None = None, cache_dir: str | Path | None = None,
-                 device: str | None = None, seed: int = 0):
+                 device: str | None = None, seed: int = 0, english_digits: bool = True):
+        """`english_digits`: read digit strings as English words with short breaks ("nine, eight, ...").
+        Divya's Hindi digit words were recovered for 5 of 12 numbers by Whisper on a clean line,
+        English digit words for 12 of 12 (and many Indian callers read numbers in English anyway).
+        Set False to stress agents with Hindi digits, knowing the voice itself is part of the difficulty."""
         self.speaker = speaker
+        self.english_digits = english_digits
         self.description = description or (
             f"{speaker} speaks at a moderate pace in a clear, close-sounding recording with very little background noise.")
         self.name = f"indic-parler:{speaker}"
@@ -115,6 +120,8 @@ class ParlerTTS:
             description = description.replace("moderate pace", "fast pace")
         elif speed <= 0.9:
             description = description.replace("moderate pace", "slow pace")
+        if hint == "digits" and self.english_digits:
+            text = _comma_digits(_english_digit_words(text))
         key = hashlib.sha1(f"{self.name}|{description}|{self.seed}|{text}".encode()).hexdigest()[:20]
         cached = self.cache / f"{key}.wav" if self.cache else None
         if cached and cached.exists():
@@ -131,6 +138,17 @@ class ParlerTTS:
         if cached:
             audio.save(cached, x, SR)
         return x
+
+
+def _comma_digits(text: str) -> str:
+    """'double nine eight' -> 'double nine, eight': a short break between digits helps the voice and the listener."""
+    words, out = text.split(), []
+    for w in words:
+        if out and out[-1] in ("double", "triple"):
+            out[-1] += f" {w}"
+        else:
+            out.append(w)
+    return ", ".join(out)
 
 
 class SilentTTS:

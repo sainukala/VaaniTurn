@@ -5,11 +5,11 @@ agent_task: "Clinic receptionist bot books a doctor's appointment and takes cont
 caller_goal: "Book the earliest evening slot with the skin doctor for Thursday and leave a callback number."
 success:
   - Agent books a Thursday evening slot.
-  - Agent captures the name Ramesh Kumar and the phone number exactly.
+  - Agent captures the name Rekha Kumari and the phone number exactly.
 tags: [names, numbers, mid-pause]
-persona: {name: Ramesh Kumar, age: 58, city: Lucknow, style: hesitant, speech_rate: 0.88}
+persona: {name: Rekha Kumari, age: 58, city: Lucknow, style: hesitant, speech_rate: 0.88}
 entities:
-  - {key: name, type: name, value: "रमेश कुमार"}
+  - {key: name, type: name, value: "रेखा कुमारी"}
   - {key: phone, type: phone, value: "9415203378"}
 beats:
   - id: opening

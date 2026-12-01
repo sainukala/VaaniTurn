@@ -7,7 +7,7 @@ success:
   - Agent reschedules to Saturday morning.
   - Agent captures pincode 400053 and the alternate number exactly.
 tags: [numbers, barge-in, code-mixing]
-persona: {name: Ankit Sharma, age: 29, city: Mumbai, style: rushed, speech_rate: 1.15}
+persona: {name: Ankita Sharma, age: 29, city: Mumbai, style: rushed, speech_rate: 1.15}
 entities:
   - {key: pincode, type: pincode, value: "400053"}
   - {key: alt_phone, type: phone, value: "9988776655"}
@@ -15,7 +15,7 @@ beats:
   - id: answer
     say: ["हाँ बोलिए।", "yes, बोलिए।"]
   - id: not_home
-    say: ["अरे मैं आज घर पर नहीं था, कल डिलीवरी कर दो।", "आज office में था, tomorrow try कर लो।"]
+    say: ["अरे मैं आज घर पर नहीं थी, कल डिलीवरी कर दो।", "आज office में थी, tomorrow try कर लो।"]
   - id: interrupt_long_script
     kind: barge_in
     offset_s: 2.0

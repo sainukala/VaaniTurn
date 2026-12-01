@@ -140,19 +140,23 @@ Numbers are spoken the ways Indian callers say them: Hindi digit words, English 
 
 **Brain.** By default the caller is scripted: the same seed gives every vendor the identical call, which a fair leaderboard needs. `--claude` lets a Claude model (default `claude-haiku-5-5`) reword lines in the persona's voice for variety. It cannot change the ground truth: if its rewrite alters any entity placeholder or pause tag, the rewrite is discarded. It needs `ANTHROPIC_API_KEY` in the environment and costs a little per call.
 
-**Voice.** The caller voice is female. Options, all free:
+**Voice.** All ten callers are women (personas and Hindi verb forms are feminine). Two free voice set-ups:
 
 | Engine | Voice | Notes |
 | :--- | :--- | :--- |
-| macOS `say` (default) | Lekha (Hindi), with `--number-voice Tara` (Indian English) for digits | Offline, instant. Apple's licence is personal use, so not for published results |
-| Indic Parler-TTS (`--engine parler`) | Divya or Rani | Apache-2.0, natural Hindi, needs `pip install -e '.[parler]'` (PyTorch plus a ~3.8 GB model) |
+| Indic Parler-TTS (`--engine parler`), **default for published runs** | Divya, digits read as English words | Apache-2.0, natural Hindi, one consistent voice. Needs `pip install -e '.[parler]'` (PyTorch plus a ~3.8 GB model, gated: accept the terms on Hugging Face and run `hf auth login`). About 2 s of compute per second of speech on an Apple GPU; every phrase is cached |
+| macOS `say` (default for quick development) | Lekha (Hindi), with `--number-voice Tara` (Indian English) for digits | Offline, instant. Apple's licence is personal use, so not for published results; the voice changes on the digits |
 
-**Is the caller understandable?** `scripts/check_caller_intelligibility.py` renders every entity line, transcribes it with local Whisper and checks the numbers come back. On a clean line:
+**Is the caller understandable?** `scripts/check_caller_intelligibility.py` renders every entity line in the 10 scenarios (2 seeds), transcribes it with local Whisper and checks the numbers come back:
 
-| Voice | Digits (phone, pincode, OTP, card) | Amounts |
-| :--- | ---: | ---: |
-| Lekha alone | 11 / 28 | 6 / 12 |
-| Lekha + Tara for digits | 23 / 28 | 6 / 12 |
+| Voice | Clean line: digits | amounts | names | Over `mobile_typical`: digits | amounts |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Lekha alone (Hindi digits) | 17 / 28 | 8 / 12 | 2 / 2 | 4 / 28 | 6 / 12 |
+| Lekha + Tara for digits | 23 / 28 | 8 / 12 | 2 / 2 | 15 / 28 | 4 / 12 |
+| Divya, Hindi digits | 17 / 28 | 11 / 12 | 0 / 2 | 1 / 28 | 6 / 12 |
+| **Divya, English digits** | **21 / 28** | **11 / 12** | 0 / 2 | 12 / 28 | 5 / 12 |
+
+Some misses are Whisper's, not the voice's (it writes "four eight two" as "4A2"); Divya also occasionally drops a digit or mispronounces a name (*Rekha* as *Reekha*). Next step: verify every rendered line this way before a benchmark uses it and re-render the ones that fail, so the caller's own voice can never be the reason an agent fails.
 
 A caller that a good listener can't understand would make the benchmark blame the agent, so published runs will only use a voice that passes this check, and the scorer will report entities the caller voice itself garbled separately.
 
@@ -163,7 +167,7 @@ A caller that a good listener can't understand would make the benchmark blame th
 | Week | Deliverable | Status |
 | :--- | :--- | :--- |
 | 1 | **Phone-line simulator:** 8 kHz, G.711 and AMR-NB codecs, packet loss, background noise, speakerphone echo. Checked by ear and by the WER drop on public Hindi audio | Done: WER rises from 31% (clean) to 52% (typical mobile) and 93% (worst case) |
-| 2 | **Synthetic caller and scenarios:** Hinglish caller with a female voice; pauses, *haanji* backchannels and barge-ins; 10 scenarios (EMI reminder, KYC, delivery) with ground-truth entities | Caller and scenarios built; final voice being chosen |
+| 2 | **Synthetic caller and scenarios:** Hinglish caller with a female voice; pauses, *haanji* backchannels and barge-ins; 10 scenarios (EMI reminder, KYC, delivery) with ground-truth entities | Done; voice chosen (Divya). Pipecat end-to-end checkpoint moves to week 3 with the connectors |
 | | *Checkpoint: one full call runs end to end against a Pipecat agent* | |
 | 3 | **Connectors and baselines:** WebSocket, Pipecat and LiveKit connectors; a reference agent on open models; a from-scratch VAD baseline next to Silero and Smart Turn | |
 | 4 | **Scorer and report:** entity accuracy, false cut-offs, backchannel stops, barge-in time, p95 latency; HTML report with audio of every failure; JSON for CI | |

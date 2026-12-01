@@ -8,7 +8,7 @@ success:
   - Agent records Monday as the payment date.
   - Agent sends the payment link to the correct mobile number.
 tags: [numbers, mid-pause, backchannel, barge-in]
-persona: {name: Suresh Patil, age: 42, city: Pune, style: calm, speech_rate: 1.0}
+persona: {name: Sushma Patil, age: 42, city: Pune, style: calm, speech_rate: 1.0}
 entities:
   - {key: amount, type: amount_inr, value: 15300}
   - {key: phone, type: phone, value: "9845621073"}
@@ -18,7 +18,7 @@ beats:
     say: ["हाँ जी, बोलिए।", "हेलो, हाँ बोलिए, कौन?"]
     expect: none
   - id: confirm_identity
-    say: ["हाँ हाँ, मैं सुरेश बोल रहा हूँ। बोलिए क्या बात है?", "जी हाँ, सुरेश पाटिल बोल रहा हूँ।"]
+    say: ["हाँ हाँ, मैं सुषमा बोल रही हूँ। बोलिए क्या बात है?", "जी हाँ, सुषमा पाटिल बोल रही हूँ।"]
   - id: backchannel_while_bot_explains
     kind: backchannel
     offset_s: 2.5
@@ -32,7 +32,7 @@ beats:
     say: ["हाँ, EMI {amount:hi} रुपये की है ना? ठीक है।", "{amount:en} rupees, हाँ वही है।"]
     expect_entity: [amount]
   - id: promise_date
-    say: ["मैं next Monday तक pay कर दूँगा।", "सोमवार तक हो जाएगा, tension मत लीजिए।"]
+    say: ["मैं next Monday तक pay कर दूँगी।", "सोमवार तक हो जाएगा, tension मत लीजिए।"]
   - id: give_phone
     say: ["payment link इस नंबर पर भेज दीजिए, <pause=1.4> एक second, {phone:hi:4:1.0}।",
           "मेरा number लिख लीजिए, {phone:mixed:5:1.2}।"]
