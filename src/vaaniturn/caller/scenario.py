@@ -183,6 +183,6 @@ def _speech(text: str) -> list[Segment]:
             tag, body = piece[1], piece[2:-1].strip()
             if body:
                 out.append(Segment("speech", body, hint="digits" if tag == "d" else "amount"))
-        elif re.search(r"[\w\u0900-\u097F]", piece):  # skip punctuation-only bits ("।" is read aloud as "danda")
+        elif re.search(r"[A-Za-z0-9\u0900-\u0963\u0966-\u097F]", piece):  # skip punctuation-only bits ("।" is read aloud as "danda")
             out.append(Segment("speech", piece.strip()))
     return out
