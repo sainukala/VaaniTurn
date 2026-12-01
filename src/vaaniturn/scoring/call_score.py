@@ -77,6 +77,13 @@ def score_call(call_dir: str | Path, scenarios_dir: str = "scenarios", judge=Non
             task = judge(scenario, caller, agents)
         except Exception as exc:     # the judge is optional; never lose the rest of the score
             task = {"error": str(exc)}
+        if task and "task_success" in task:
+            # A call where the agent got a number wrong, or never confirmed one, has not done its job, whatever
+            # the judge thinks (small judge models are lenient about details they can't verify).
+            entity_ok = all(e["status"] == "correct" for e in expected)
+            task["judge_success"] = task["task_success"]
+            task["entities_ok"] = entity_ok
+            task["task_success"] = bool(task["task_success"] and entity_ok)
 
     # ---- failures, each with the moment to play
     failures = []

@@ -97,7 +97,8 @@ def call_report(call_dir: str | Path) -> Path:
     ts = task.get("task_success")
     cards = [
         _card("Task success", "–" if ts is None else ("Yes" if ts else "No"), "" if ts is None else ("good" if ts else "bad"),
-              task.get("judge", "no judge run")),
+              (f'judge: {"yes" if task.get("judge_success") else "no"}, entities: {"yes" if task.get("entities_ok") else "no"}'
+               if "judge_success" in task else task.get("judge", "no judge run"))),
         _card("Entities right", *_pct(en["entity_success"]), f'{en["entities_expected"]} expected'),
         _card("Cut in during pause", *_pct(tt["false_cutoff_rate"], True), "lower is better"),
         _card("Stopped on 'haanji'", *_pct(tt["backchannel_stop_rate"], True), "lower is better"),

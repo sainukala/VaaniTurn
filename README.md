@@ -6,7 +6,7 @@ VaaniTurn phones your voice agent as a realistic Hindi-English caller, over a ph
 
 The results feed a public, vendor-neutral leaderboard of how voice agent platforms hold up on Indian calls.
 
-> **Status: week 3 of 6.** The phone-line simulator, the synthetic caller with 10 scenarios, live calls to agents over WebSocket (Twilio format) and LiveKit, an open-source reference agent and a turn-detection benchmark work today. The full scorer, report and leaderboard are being built (see the plan below). Launch scope is **Hindi-English only**; other Indian languages are open to contributors after launch.
+> **Status: week 4 of 6.** The phone-line simulator, the synthetic caller with 10 scenarios, live calls to agents over WebSocket (Twilio format) and LiveKit, an open-source reference agent and a turn-detection benchmark work today. Scoring and HTML reports work too; the vendor runs and the public leaderboard come next (see the plan below). Launch scope is **Hindi-English only**; other Indian languages are open to contributors after launch.
 
 ---
 
@@ -28,7 +28,7 @@ A test run flows through five parts, each usable on its own:
 2. **Synthetic caller** *(available now)*. Speaks each scenario in Hinglish with a female voice, with real mid-sentence pauses, *haanji* backchannels and deliberate barge-ins. See below.
 3. **Phone-line simulator** *(available now)*. Turns clean speech into what a voice agent actually receives on an Indian call. See below.
 4. **Connectors** *(available now)*. Talk to the agent live over WebSocket (Twilio Media Streams or raw PCM) or LiveKit, so every vendor is tested the same way. SIP is planned.
-5. **Scorer and report.** Per-call and aggregate metrics, an HTML report with an audio clip of every failure, and JSON for CI.
+5. **Scorer and report** *(available now)*. Per-call and aggregate metrics, an HTML report with an audio clip of every failure, and JSON for CI.
 
 | Metric | What it catches |
 | :--- | :--- |
@@ -223,6 +223,37 @@ First result (EMI reminder, clean line): no false cut-offs, barge-in yield 0.4 s
 
 What it shows: a Hindi caller's hesitation (*"पिनकोड है... एक second..."*, 1 to 1.6 s) beats every silence-based detector, and Smart Turn, which ends real turns fastest, still judges most of these hesitations as finished, while sometimes judging finished turns as unfinished. The from-scratch energy VAD false-starts on 40% of street-noise lead-ins; the neural detectors don't. Caveat: the caller here is synthetic (Lekha with Tara for digits); week 5 repeats this on consented human recordings.
 
+## Benchmarks and reports
+
+```bash
+# call an agent with every scenario on two phone lines, then score and build the report
+vaaniturn bench runs/my_agent --ws wss://my-agent.example.com/ws --preset clean_8k --preset mobile_typical --judge ollama
+
+# re-score recordings (e.g. with a different judge) without calling again
+vaaniturn score runs/my_agent --judge claude
+```
+
+Calls run first and scoring afterwards, so transcription never competes with a live agent on the same machine. Each call gets `score.json` and `report.html`; the run gets `index.html` (results per phone line and scenario, links to every call) and `report.json` for CI.
+
+How a call is scored:
+
+| Part | How |
+| :--- | :--- |
+| Agent transcript | The agent's voiced stretches are transcribed with local Whisper (language detected per turn, since agents often answer Hinglish callers in English) |
+| Entity accuracy | For every entity the caller gives, the agent's replies up to two caller turns later are searched, in code, for that exact value however it was spoken or transcribed (digits, Hindi or English number words, "double nine"). Result: correct, wrong (a different value was read back) or not confirmed. Entities the caller's own voice failed to make clear are excluded |
+| Task success | A judge model checks each scenario's success criteria against the transcript (`--judge ollama` free and local, or `--judge claude`). A call only counts as a success if the judge agrees **and** every expected entity was read back exactly: small judges are lenient about details they can't check |
+| Turn-taking | As in `vaaniturn call` (cut-ins during pauses, stopping on *haanji*, barge-ins, latency, self-interruptions) |
+| Failures | Every failure has a time span; the report embeds a clip of that moment |
+
+**First full baseline: the reference agent** (Pipecat + Gemma 3 4B, all local), 10 scenarios on `clean_8k` and `mobile_typical`, caller Lekha + Tara:
+
+| Phone line | Task success | Entities right | Cut in on pause | Stopped on *haanji* | Yielded to barge-in | Reply p50 | Reply p95 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| clean_8k | 20% | 37% | 20% | 75% | 100% | 1.8 s | 4.5 s |
+| mobile_typical | 0% | 21% | 20% | 100% | 100% | 1.9 s | 4.7 s |
+
+Its most common failures: not confirming a number (19), slow replies over 3 s (16), stopping on *haanji* (14), reading back a wrong number (8). In the first run it also answered in English most of the time despite its instructions; a stricter prompt fixed that, and this table is from the fixed agent. The judge alone would have passed 70% of calls; with exact entity checks, 10% pass.
+
 ---
 
 ## Six-week build plan
@@ -257,7 +288,8 @@ VaaniTurn/
 │   │   ├── uplink.py        # noise bed and live speakerphone echo
 │   │   ├── loopback.py      # test agents with known habits
 │   │   └── testserver.py    # a test agent over a real WebSocket
-│   ├── scoring/             # turn-taking scores; entity matching (week 4 adds the rest)
+│   ├── scoring/             # transcripts, entity read-back, turn-taking, task judge, failures
+│   ├── report/              # HTML pages and report.json
 │   ├── vad/                 # end-of-turn detectors and their benchmark
 │   ├── caller/              # week 2: the synthetic caller
 │   │   ├── scenario.py      # scenario format, validation, line markup
@@ -277,7 +309,7 @@ VaaniTurn/
 └── tests/
 ```
 
-Coming next: the full scorer and HTML `report/` (week 4), `leaderboard/` (week 6).
+Coming next: vendor runs (week 5) and the `leaderboard/` site (week 6).
 
 ## Relationship to Calibrate
 
