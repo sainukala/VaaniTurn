@@ -97,10 +97,11 @@ def cmd_call(args: argparse.Namespace) -> None:
     from .scoring import score_turns
 
     sc = load_scenarios(args.folder)[args.scenario]
-    caller = Caller(sc, _caller_tts(args), seed=args.seed, brain=ClaudeBrain(args.model) if args.claude else None)
+    caller = Caller(sc, _caller_tts(args), seed=args.seed, brain=ClaudeBrain(args.model) if args.claude else None,
+                    recordings=args.recordings)
     conn = _connector(args, args.seed)
     out = args.output or f"runs/calls/{sc.id}_{args.preset}_s{args.seed}"
-    rec = asyncio.run(CallRunner(caller, conn, get_preset(args.preset), seed=args.seed).run(out))
+    rec = asyncio.run(CallRunner(caller, conn, get_preset(args.preset), seed=args.seed, polite=args.polite).run(out))
     summary = score_turns(rec.to_json())["summary"]
     print(f"{sc.id}: {rec.duration_s:.1f} s, {len(rec.caller_turns)} caller turns, ended: {rec.ended_by}")
     for k, v in summary.items():
@@ -171,8 +172,8 @@ def cmd_bench(args: argparse.Namespace) -> None:
                 if (d / "events.json").exists() and not args.rerun:
                     done.append(d)
                     continue
-                caller = Caller(scenarios[sid], tts, seed=seed)
-                rec = asyncio.run(CallRunner(caller, _connector(args, seed), get_preset(preset), seed=seed).run(d))
+                caller = Caller(scenarios[sid], tts, seed=seed, recordings=args.recordings)
+                rec = asyncio.run(CallRunner(caller, _connector(args, seed), get_preset(preset), seed=seed, polite=args.polite).run(d))
                 print(f"called {preset}/{sid}/s{seed}: {rec.duration_s:.0f} s, {rec.ended_by}", flush=True)
                 done.append(d)
     # score after all calls, so transcription load never competes with a live agent on the same machine
@@ -260,6 +261,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--cache", default="data/tts_cache")
     sp.add_argument("--claude", action="store_true")
     sp.add_argument("--model", default="claude-haiku-5-5")
+    sp.add_argument("--polite", action="store_true", help="caller stops when the agent talks over it, then continues")
+    sp.add_argument("--recordings", help="folder of a real person's recorded lines (docs/RECORDING_SCRIPT.md)")
     sp.set_defaults(func=cmd_call)
 
     sp = sub.add_parser("score", help="score recorded call(s) and write HTML reports")
@@ -291,6 +294,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--voice", default="Lekha")
     sp.add_argument("--number-voice", default="Tara")
     sp.add_argument("--cache", default="data/tts_cache")
+    sp.add_argument("--polite", action="store_true", help="caller stops when the agent talks over it, then continues")
+    sp.add_argument("--recordings", help="folder of a real person's recorded lines (docs/RECORDING_SCRIPT.md)")
     sp.set_defaults(func=cmd_bench)
     return p
 

@@ -40,8 +40,19 @@ def test_careful_agent_passes_turn_taking(tmp_path):
 
 def test_naive_agent_cuts_in_and_stops_on_backchannel(tmp_path):
     _, s = run("emi_reminder", "naive", tmp=tmp_path)
-    assert s["false_cutoff_rate"] == 1 and s["talk_overs"] >= 1
+    assert s["false_cutoff_rate"] == 1
     assert s["latency_p50_s"] < 1.0
+
+
+def test_polite_caller_stops_when_cut_off_and_finishes_later(tmp_path):
+    sc = load_scenarios(SCENARIOS)["emi_reminder"]
+    caller = Caller(sc, SilentTTS(), seed=0)
+    rec = asyncio.run(CallRunner(caller, LoopbackConnector(LoopbackAgent("naive")), get_preset("clean_8k"),
+                                 polite=True).run(tmp_path))
+    parts = [t for t in rec.caller_turns if t.beat == "give_phone"]
+    assert parts[0].part == "interrupted" and parts[-1].part == "resumed"
+    s = score_turns(rec.to_json())["summary"]
+    assert s["false_cutoff_rate"] == 1 and s["talk_overs"] == 0
 
 
 def test_stubborn_agent_ignores_barge_in(tmp_path):

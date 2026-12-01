@@ -60,7 +60,11 @@ class Exchange:
 
 
 class Caller:
-    def __init__(self, scenario: Scenario, tts: TTS, seed: int = 0, brain: ScriptedBrain | None = None):
+    def __init__(self, scenario: Scenario, tts: TTS, seed: int = 0, brain: ScriptedBrain | None = None,
+                 recordings: str | None = None):
+        """`recordings`: a folder of a real person's recordings (see recorded.py); lines found there are
+        played instead of the synthetic voice, always using the scenario's first wording."""
+        self.recordings = recordings
         self.scenario = scenario
         self.tts = tts
         self.seed = seed
@@ -70,6 +74,12 @@ class Caller:
 
     # -------------------------------------------------------------- one turn --
     def render_beat(self, beat: Beat) -> Turn:
+        if self.recordings:
+            from .recorded import find_pauses, find_recording, load_recording
+
+            path = find_recording(self.recordings, self.scenario.id, beat.id)
+            if path is not None:
+                return self._recorded_turn(beat, load_recording(path), find_pauses)
         line = self.brain.say(beat, self.scenario, self.rng, self.history)
         segments = expand_line(line, self.scenario, self.rng)
         speed = self.scenario.persona.speech_rate
@@ -85,6 +95,19 @@ class Caller:
             self.history.append({"who": "caller", "text": spoken_text})
         return Turn(beat.id, beat.kind, spoken_text, x, SR, start, beat.expect, list(beat.expect_entity),
                     pauses, entities, segments=segments, speed=speed)
+
+    def _recorded_turn(self, beat: Beat, x: np.ndarray, find_pauses) -> Turn:
+        line = beat.say[0]
+        text = " ".join(s.text for s in expand_line(line, self.scenario, random.Random(0)) if s.kind == "speech")
+        entities = {k: self.scenario.entities[k].value for k in _entities_in(line)}
+        if beat.kind == "respond":
+            lo, hi = REACTION_S.get(self.scenario.persona.style, REACTION_S["calm"])
+            start = round(self.rng.uniform(lo, hi), 2)
+            self.history.append({"who": "caller", "text": text})
+        else:
+            start = beat.offset_s
+        return Turn(beat.id, beat.kind, text, x, SR, start, beat.expect, list(beat.expect_entity),
+                    find_pauses(x) if beat.kind == "respond" else [], entities)
 
     # ------------------------------------------------------------- the call --
     def exchanges(self, agent_reply: Callable[[list[dict[str, str]]], str] | None = None) -> Iterator[Exchange]:

@@ -55,7 +55,8 @@ def score_turns(events: dict, grace_s: float = 0.25, stop_window_s: float = 1.2,
                 hits = [s for s in starts if a <= s < b + grace_s]
                 if hits and tr["expect"] == "wait_for_me":
                     out["false_cutoffs"].append({"beat": tr["beat"], "pause": [a, b], "agent_started": hits[0]})
-            overs = [s for s in starts if tr["start"] + 0.2 <= s < tr["end"]]
+            in_pause = lambda s0: any(pa <= s0 < pb + grace_s for pa, pb in tr["pauses"])
+            overs = [s for s in starts if tr["start"] + 0.2 <= s < tr["end"] and not in_pause(s)]
             if overs:
                 out["talk_overs"].append({"beat": tr["beat"], "agent_started": overs[0]})
             nxt = [s for s in starts if s >= tr["end"]]
@@ -87,7 +88,8 @@ def score_turns(events: dict, grace_s: float = 0.25, stop_window_s: float = 1.2,
     caller_spans = [(t["start"], t["end"]) for t in turns]
     out["self_interruptions"] = [c for c in clears if not any(a - 0.2 <= c <= b + 1.0 for a, b in caller_spans)]
     lat = out["latencies"]
-    n_pause_turns = sum(1 for t in turns if t["kind"] == "respond" and t["expect"] == "wait_for_me" and t["pauses"])
+    # a turn the polite caller was cut off in shows up in several parts; count each scripted turn once
+    n_pause_turns = len({t["beat"] for t in turns if t["kind"] == "respond" and t["expect"] == "wait_for_me" and t["pauses"]})
     out["summary"] = {
         "false_cutoff_rate": round(len({c["beat"] for c in out["false_cutoffs"]}) / n_pause_turns, 3) if n_pause_turns else None,
         "backchannel_stop_rate": round(len(out["backchannel_stops"]) / out["backchannels"], 3) if out["backchannels"] else None,

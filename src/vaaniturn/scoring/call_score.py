@@ -38,9 +38,11 @@ def score_call(call_dir: str | Path, scenarios_dir: str = "scenarios", judge=Non
     unverified = _unverified(manifest)
 
     # ---- entities: look in the agent's replies after the turn, up to the second next caller turn
-    respond_starts = [t["start"] for t in caller if t["kind"] == "respond"]
+    respond_starts = [t["start"] for t in caller if t["kind"] == "respond" and t.get("part") != "resumed"]
     entities = []
     for t in caller:
+        if t.get("part") == "resumed":      # the second half of a turn the caller was cut off in
+            continue
         for key in t.get("entities", {}):
             if key not in scenario.entities:
                 continue

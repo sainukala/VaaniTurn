@@ -53,6 +53,7 @@ class CallerTurnEvent:
     pauses: list[tuple[float, float]]
     entities: dict[str, str]
     agent_speaking_at_start: bool = False
+    part: str = ""          # "" whole turn; "interrupted" caller stopped for the agent; "resumed" the rest, said later
 
 
 @dataclass
@@ -80,7 +81,10 @@ class _Scheduled:
 class CallRunner:
     def __init__(self, caller: Caller, connector: Connector, line: PhoneLineConfig, seed: int = 0,
                  first_wait_s: float = 2.5, turn_gap_s: float = 0.8, reply_timeout_s: float = 10.0,
-                 max_call_s: float = 240.0, tail_s: float = 8.0):
+                 max_call_s: float = 240.0, tail_s: float = 8.0, polite: bool = False):
+        """`polite`: when the agent starts talking over the caller, the caller stops (as people do), waits for
+        the agent to finish, then continues from the start of the phrase it was in. Off by default so the
+        caller's timing is identical for every agent; on, recordings show the interruption unambiguously."""
         self.caller = caller
         self.conn = connector
         self.line = line
@@ -90,6 +94,7 @@ class CallRunner:
         self.reply_timeout_s = reply_timeout_s
         self.max_call_s = max_call_s
         self.tail_s = tail_s
+        self.polite = polite
 
     # ------------------------------------------------------------ preparing --
     def _prepare(self):
@@ -132,6 +137,9 @@ class CallRunner:
         respond_at: float | None = None
         ex_idx = 0
         done_at: float | None = None
+        speaking_item: _Scheduled | None = None    # what the caller is saying now, and from which second of it
+        speaking_base = 0.0
+        pending_resume: tuple[_Scheduled, float] | None = None
 
         await self.conn.open()
         t0 = time.monotonic()
@@ -178,13 +186,33 @@ class CallRunner:
                 if agent_on and not was_on:
                     agent_seg_start = t - DT * agent_vad.onset_frames
                     agent_spoke_since_turn = True
+                    if (self.polite and speaking is not None and speaking_evt is not None
+                            and speaking_evt.kind == "respond" and t - speaking_evt.start > 0.3):
+                        pos = speaking_base + (t - speaking_evt.start)       # seconds into this turn's audio
+                        resume = self._resume_point(speaking_item.turn.pauses, pos)
+                        speaking_evt.end = round(t, 3)
+                        speaking_evt.part = "interrupted"
+                        speaking_evt.pauses = [p for p in speaking_evt.pauses if p[0] < t]
+                        if len(speaking_item.frames) / SR - resume > 0.3:
+                            pending_resume = (speaking_item, resume)
+                        speaking, speaking_evt = None, None
+                        caller_turn_end = t
                     if reply_onset is None and speaking is None:
                         reply_onset = agent_seg_start
                 if was_on and not agent_on:
                     rec.agent_segments.append((round(agent_seg_start, 3), round(t - DT * agent_vad.hangover_frames, 3)))
 
                 # ---------- caller decisions ----------
-                if speaking is None:
+                if speaking is None and pending_resume is not None:
+                    # polite caller: pick up again once the agent has had its say
+                    if not agent_on and t - last_agent_voice >= self.turn_gap_s:
+                        item, resume = pending_resume
+                        pending_resume = None
+                        speaking, speaking_evt = self._start(item, t, rec, agent_on, offset=resume)
+                        speaking_item, speaking_base = item, resume
+                        reply_onset = None
+                        agent_spoke_since_turn = False
+                if speaking is None and pending_resume is None:
                     # interjections during the agent's reply
                     if pending_inter and reply_onset is not None:
                         nxt = pending_inter[0]
@@ -192,6 +220,7 @@ class CallRunner:
                             pending_inter.pop(0)
                             if agent_on:
                                 speaking, speaking_evt = self._start(nxt, t, rec, agent_on)
+                                speaking_item, speaking_base = nxt, 0.0
                             else:
                                 rec.skipped.append({"beat": nxt.turn.beat_id, "at": round(t, 3),
                                                     "why": "agent was not speaking at the planned moment"})
@@ -217,11 +246,13 @@ class CallRunner:
                             items = prepared[ex_idx]
                             ex_idx += 1
                             speaking, speaking_evt = self._start(items[0], t, rec, agent_on)
+                            speaking_item, speaking_base = items[0], 0.0
                             pending_inter = list(items[1:])
                             respond_at = None
                             reply_onset = None
                             agent_spoke_since_turn = False
-                    if ex_idx >= len(prepared) and speaking is None and not pending_inter and done_at is None:
+                    if ex_idx >= len(prepared) and speaking is None and not pending_inter and done_at is None \
+                            and pending_resume is None:
                         done_at = t
                 # ---------- end of call ----------
                 if done_at is not None and (t - done_at >= self.tail_s or
@@ -250,15 +281,26 @@ class CallRunner:
         return rec
 
     # ------------------------------------------------------------- helpers --
-    def _start(self, item: _Scheduled, t: float, rec: CallRecord, agent_on: bool):
+    def _start(self, item: _Scheduled, t: float, rec: CallRecord, agent_on: bool, offset: float = 0.0):
         turn = item.turn
         t = t + DT   # its first frame goes out on the next tick
+        frames = item.frames[int(offset * SR):]
+        pauses = [(round(t + a - offset, 3), round(t + b - offset, 3)) for a, b in turn.pauses if a >= offset]
         evt = CallerTurnEvent(turn.beat_id, turn.kind, turn.expect, turn.text, round(t, 3),
-                              round(t + len(item.frames) / SR, 3),
-                              [(round(t + a, 3), round(t + b, 3)) for a, b in turn.pauses], dict(turn.entities),
-                              agent_speaking_at_start=agent_on)
+                              round(t + len(frames) / SR, 3), pauses, dict(turn.entities),
+                              agent_speaking_at_start=agent_on, part="resumed" if offset > 0 else "")
         rec.caller_turns.append(evt)
-        return item.frames.copy(), evt
+        return frames.copy(), evt
+
+    @staticmethod
+    def _resume_point(pauses: list[tuple[float, float]], pos: float) -> float:
+        """Where a person picks up after being cut off: the end of the pause they were in, or the start of
+        the phrase they were saying (repeating it), or the beginning."""
+        for a, b in pauses:
+            if a <= pos < b:
+                return b
+        ends = [b for a, b in pauses if b <= pos]
+        return max(ends) if ends else 0.0
 
     _uplink_log: list[np.ndarray]
 
